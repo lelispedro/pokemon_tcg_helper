@@ -9,6 +9,7 @@ na LigaPokémon e salva incrementalmente em `./dados_edicoes/liga_<slug>.csv`.
 
 from __future__ import annotations
 
+import argparse
 import base64
 import csv
 import io
@@ -1244,9 +1245,43 @@ def _processar_colecao(
     print(f"Coleção '{edicao_nome}' concluída! Arquivo salvo em: {csv_path.resolve()}")
 
 
-def main() -> None:
+def limpar_dados_rastreamento(
+    pasta_saida: Path = PASTA_SAIDA,
+    sprite_cache_path: Path = ARQUIVO_SPRITE_CACHE,
+) -> int:
+    """Remove CSVs e arquivos de cache em `pasta_saida` para iniciar o rastreamento do zero."""
+    removidos = 0
+    if pasta_saida.is_dir():
+        for padrao in ("*.csv", "*.tmp"):
+            for arquivo in pasta_saida.glob(padrao):
+                if arquivo.is_file():
+                    arquivo.unlink()
+                    removidos += 1
+
+    if sprite_cache_path.is_file():
+        sprite_cache_path.unlink()
+        removidos += 1
+
+    return removidos
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        description="Rastreador multi-edição (pkmn.gg -> LigaPokémon) via Chrome CDP."
+    )
+    parser.add_argument(
+        "--limpar",
+        action="store_true",
+        help="Apaga todos os CSVs e cache de sprites em data/edicoes antes de iniciar do zero.",
+    )
+    args = parser.parse_args(argv)
+
     if not COLECOES_URLS:
         raise RuntimeError("A lista COLECOES_URLS está vazia. Adicione ao menos uma URL do pkmn.gg.")
+
+    if args.limpar:
+        removidos = limpar_dados_rastreamento(PASTA_SAIDA, ARQUIVO_SPRITE_CACHE)
+        print(f"Limpeza concluída: {removidos} arquivo(s) removido(s) de '{PASTA_SAIDA}'.")
 
     PASTA_SAIDA.mkdir(parents=True, exist_ok=True)
     cache_sprites = _carregar_cache_sprites()

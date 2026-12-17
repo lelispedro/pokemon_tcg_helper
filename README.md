@@ -102,11 +102,18 @@ Com o pacote instalado (`pip install -e .`), todos os comandos podem ser executa
 ### 1. `rastrear` — Mapeamento de faltantes e coleta de ofertas
 Conecta ao Chrome via CDP, lê as cartas faltantes das coleções configuradas no `pkmn.gg` e coleta até as 20 primeiras ofertas válidas (PT-BR, NM/SP) na LigaPokémon, salvando em `data/edicoes/liga_<slug>.csv`.
 
-- **Parâmetros de CLI:** este comando não recebe flags de linha de comando.
 - **Configuração:** `colecoes_rastreador` em `config/colecoes.json` e `CDP_ENDPOINT` / `POKEMON_DATA_DIR` no `.env`.
 
+| Parâmetro | Obrigatório | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `--limpar` | Não | Desativado | Apaga todos os CSVs (`*.csv`), temporários (`*.tmp`) e cache de sprites (`sprite_cache.json`) em `data/edicoes/` antes de iniciar o rastreamento do zero. |
+
 ```powershell
+# Retoma a coleta aproveitando CSVs já salvos
 python -m pokemon_tcg rastrear
+
+# Limpa CSVs e cache anteriores e rastreia tudo do zero
+python -m pokemon_tcg rastrear --limpar
 ```
 
 ---
