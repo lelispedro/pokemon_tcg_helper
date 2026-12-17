@@ -112,6 +112,35 @@ def normalizar_variante_liga(variante: str) -> str:
     return mapa.get(v.lower(), v or "Normal")
 
 
+def normalizar_variante_pkmn(variante: str) -> str:
+    """Padroniza nomes de variantes para o padrão pkmn.gg (usado na auditoria/pedidos)."""
+    v = re.sub(r"\s+", " ", (variante or "").strip().lower())
+    if not v or v in {"normal", "normal / sem extras", "sem extras"}:
+        return "Normal"
+    if "master ball" in v or "masterball" in v:
+        return "Master Ball"
+    if "poke ball" in v or "pokeball" in v:
+        return "Poke Ball"
+    if "reverse" in v:
+        return "Reverse Foil"
+    if v in {"foil", "holo", "holofoil"} or "foil" in v or "holo" in v:
+        return "Holofoil"
+    return (variante or "").strip()
+
+
+def variante_compativel_pkmn(var_pedido: str, var_pkmn: str) -> bool:
+    """Verifica equivalência LigaPokémon -> pkmn.gg (ex.: Reverse Foil <-> Energy, Poke Ball <-> * Ball/Rocket)."""
+    vp = normalizar_variante_pkmn(var_pedido).lower()
+    vk = normalizar_variante_pkmn(var_pkmn).lower()
+    if vp == vk:
+        return True
+    if vp == "reverse foil" and "energy" in vk:
+        return True
+    if vp == "poke ball" and (("ball" in vk and vk != "master ball") or "rocket" in vk):
+        return True
+    return False
+
+
 def parse_preco(valor: str | None) -> float | None:
     """Converte strings de preço BRL/USD (ex.: 'R$ 1.234,56', '0.81') em float."""
     if not valor:

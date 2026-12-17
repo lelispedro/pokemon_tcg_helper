@@ -53,11 +53,15 @@ def map_variant(variante_pkmn: str) -> VariantMapping:
             extras_code=extras_code,
         )
 
-    # Regras parciais para variantes especiais (ex.: Team Rocket / Energy / Cosmos)
+    # Regras parciais para variantes especiais (ex.: Team Rocket / Energy / * Ball)
     if "masterball" in key:
         return VariantMapping(raw, "Master Ball", 43)
     if "pokeball" in key:
         return VariantMapping(raw, "Poke Ball", 47)
+    if "ball" in key or "rocket" in key:
+        return VariantMapping(raw, raw.title(), 47)
+    if "energy" in key:
+        return VariantMapping(raw, "Energy", 3)
     if "reverse" in key:
         return VariantMapping(raw, "Reverse Foil", 3)
     if "holo" in key or "foil" in key:

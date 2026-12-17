@@ -4,17 +4,19 @@ from __future__ import annotations
 
 import unittest
 
-from pokemon_tcg.auditoria.comparar import _norm_edicao
+from pokemon_tcg.auditoria.comparar import _norm_edicao, _variante_compativel_pkmn
 from pokemon_tcg.normalizacao import (
     canonical_set_code,
     equivalentes_set_code,
     normalizar_numero_carta,
     normalizar_variante_liga,
+    normalizar_variante_pkmn,
     parse_preco,
     resolve_liga_set_code,
     resolver_sigla_colecao,
 )
 from pokemon_tcg.precos.otimizador import resolver_edicoes_prioritarias
+from pokemon_tcg.valuation.variant_mapper import map_variant
 
 
 class TestNormalizacao(unittest.TestCase):
@@ -57,6 +59,19 @@ class TestNormalizacao(unittest.TestCase):
         self.assertEqual(normalizar_variante_liga("Reverse Holofoil"), "Reverse Foil")
         self.assertAlmostEqual(parse_preco("R$ 1.234,56") or 0.0, 1234.56)
         self.assertAlmostEqual(parse_preco("0.81") or 0.0, 0.81)
+
+    def test_mapeamento_variantes_especiais_e_auditoria(self) -> None:
+        self.assertEqual(map_variant("Energy").extras_code, 3)
+        self.assertEqual(map_variant("Dusk Ball").extras_code, 47)
+        self.assertEqual(map_variant("Dusk Ball").variante_liga, "Dusk Ball")
+        self.assertEqual(map_variant("Team Rocket").extras_code, 47)
+
+        self.assertEqual(normalizar_variante_pkmn("Normal / Sem Extras"), "Normal")
+        self.assertEqual(normalizar_variante_pkmn("Foil"), "Holofoil")
+        self.assertTrue(_variante_compativel_pkmn("reverse foil", "energy"))
+        self.assertTrue(_variante_compativel_pkmn("poke ball", "dusk ball"))
+        self.assertTrue(_variante_compativel_pkmn("poke ball", "rocket"))
+        self.assertFalse(_variante_compativel_pkmn("poke ball", "master ball"))
 
 
 if __name__ == "__main__":

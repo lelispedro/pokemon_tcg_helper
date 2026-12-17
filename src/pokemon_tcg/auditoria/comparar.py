@@ -19,7 +19,12 @@ from datetime import datetime
 from pathlib import Path
 
 from pokemon_tcg.config import RELATORIOS_DIR
-from pokemon_tcg.normalizacao import canonical_set_code, normalizar_numero_carta
+from pokemon_tcg.normalizacao import (
+    canonical_set_code,
+    normalizar_numero_carta,
+    normalizar_variante_pkmn,
+    variante_compativel_pkmn,
+)
 
 PASTA_RELATORIOS = RELATORIOS_DIR
 
@@ -64,18 +69,7 @@ def _norm_numero(numero: str) -> str:
 
 def _norm_variante(variante: str) -> str:
     """Padroniza nomes de variantes entre pkmn.gg e LigaPokémon."""
-    v = re.sub(r"\s+", " ", _remover_acentos((variante or "").strip().lower()))
-    if not v or v in {"normal", "normal / sem extras", "sem extras"}:
-        return "normal"
-    if "master" in v and "ball" in v:
-        return "master ball"
-    if "poke" in v and "ball" in v:
-        return "poke ball"
-    if "reverse" in v:
-        return "reverse foil"
-    if v in {"foil", "holo", "holofoil"}:
-        return "holofoil"
-    return v
+    return normalizar_variante_pkmn(_remover_acentos(variante or "")).lower()
 
 
 def _chave_carta(edicao: str, numero: str, variante: str) -> tuple[str, str, str]:
@@ -84,16 +78,7 @@ def _chave_carta(edicao: str, numero: str, variante: str) -> tuple[str, str, str
 
 def _variante_compativel_pkmn(var_pedido_norm: str, var_pkmn_norm: str) -> bool:
     """Verifica equivalência LigaPokémon -> pkmn.gg (ex.: Reverse Foil <-> Energy, Poke Ball <-> * Ball/Rocket)."""
-    if var_pedido_norm == var_pkmn_norm:
-        return True
-    if var_pedido_norm == "reverse foil" and "energy" in var_pkmn_norm:
-        return True
-    if var_pedido_norm == "poke ball" and (
-        ("ball" in var_pkmn_norm and var_pkmn_norm != "master ball")
-        or "rocket" in var_pkmn_norm
-    ):
-        return True
-    return False
+    return variante_compativel_pkmn(var_pedido_norm, var_pkmn_norm)
 
 
 def _selecionar_chave_snapshot(

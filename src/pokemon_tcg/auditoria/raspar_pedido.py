@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import BrowserContext, Page, sync_playwright
 
 from pokemon_tcg.config import CDP_ENDPOINT as DEFAULT_CDP_ENDPOINT, PEDIDOS_DIR
+from pokemon_tcg.normalizacao import normalizar_variante_pkmn as _normalizar_variante
 
 # ==============================================================================
 # CONFIGURAÇÕES
@@ -70,23 +71,6 @@ def _normalizar_numero_pedido(pedido: str) -> str:
     if not m:
         raise ValueError(f"Identificador de pedido inválido: '{pedido}'. Exemplo esperado: MP1399526")
     return m.group(1)
-
-
-def _normalizar_variante(texto: str) -> str:
-    """Padroniza o nome da variante para bater com o snapshot do pkmn.gg."""
-    t = (texto or "").strip()
-    tl = t.lower()
-    if not tl or "normal" in tl or "sem extras" in tl:
-        return "Normal"
-    if "master ball" in tl or "masterball" in tl:
-        return "Master Ball"
-    if "pokeball" in tl or "poke ball" in tl:
-        return "Poke Ball"
-    if "reverse" in tl:
-        return "Reverse Foil"
-    if "foil" in tl or "holo" in tl:
-        return "Holofoil"
-    return t
 
 
 def _extrair_ed_num_da_url(href: str) -> tuple[str, str]:
