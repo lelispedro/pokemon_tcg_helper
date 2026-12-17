@@ -30,11 +30,17 @@ from pokemon_tcg.config import (
     get_env_float,
     get_env_int,
 )
+from pokemon_tcg.normalizacao import (
+    ALIASES_COLUNAS_OFERTAS as ALIASES_COLUNAS,
+    equivalentes_set_code,
+    extrair_set_code,
+    mapear_colunas_csv as _mapear_colunas,
+    parse_preco as _parse_preco,
+)
 from pokemon_tcg.precos.ranking_edicoes import (
     RankingEdicao,
     calcular_ranking_edicoes,
     exportar_ranking_edicoes,
-    extrair_set_code,
 )
 
 # ==============================================================================
@@ -75,35 +81,6 @@ STRICT_SETS: bool = get_env_bool("STRICT_SETS", False)
 
 IDIOMAS_ACEITOS = {"portugues", "português", "pt", "pt-br"}
 ESTADOS_ACEITOS = {"nm", "sp"}
-
-ALIASES_COLUNAS = {
-    "edicao": {"edicao", "edição", "set", "colecao", "coleção"},
-    "numero": {"numero", "número", "numero_carta", "num"},
-    "nome": {"nome", "nome_carta", "carta"},
-    "variante": {"variante", "variante_necessaria", "versao", "versão"},
-    "preco_usd": {
-        "preco_usd",
-        "preco_usd_pkmn_gg",
-        "preço usd (pkmn.gg)",
-        "preco usd (pkmn.gg)",
-        "preco usd",
-        "usd",
-    },
-    "rank": {"rank", "rank_oferta", "posicao", "posição"},
-    "loja": {"loja", "nome da loja", "nome_loja", "vendedor"},
-    "preco_brl": {"preco_brl", "preço brl", "preco brl", "preco", "preço", "valor"},
-    "idioma": {"idioma", "lang", "lingua", "língua"},
-    "estado": {"estado", "conservacao", "conservação", "qualidade", "condicao", "condição"},
-    "url": {
-        "url",
-        "url_liga",
-        "url da carta na ligapokemon",
-        "url da carta na ligapokémon",
-        "link",
-        "link direto da ligapokemon",
-        "link_ligapokemon",
-    },
-}
 
 
 @dataclass(frozen=True)
@@ -168,46 +145,6 @@ class OptimizationConfig:
     cenarios_lojas: tuple[int, ...] = CENARIOS_LOJAS
     top_lojas_ranking: int = TOP_LOJAS_RANKING
     analytics_dir: Path = VALUATION_ANALYTICS_DIR
-
-
-def _normalizar_chave_coluna(nome: str) -> str:
-    return re.sub(r"\s+", " ", nome.strip().lower())
-
-
-def _mapear_colunas(fieldnames: Sequence[str] | None) -> dict[str, str]:
-    """Mapeia nomes canônicos internos para os cabeçalhos reais do CSV."""
-    if not fieldnames:
-        return {}
-    mapa: dict[str, str] = {}
-    normalizados = {_normalizar_chave_coluna(col): col for col in fieldnames}
-    for canonico, aliases in ALIASES_COLUNAS.items():
-        for alias in aliases:
-            if alias in normalizados:
-                mapa[canonico] = normalizados[alias]
-                break
-    return mapa
-
-
-def _parse_preco(valor: str | None) -> float | None:
-    """Converte strings de preço BRL/USD (ex.: 'R$ 1.234,56', '0.81') em float."""
-    if not valor:
-        return None
-    limpo = re.sub(r"[^\d,.\-]", "", valor.strip())
-    if not limpo:
-        return None
-    if "," in limpo and "." in limpo:
-        # Formato PT-BR com milhar e vírgula decimal: 1.234,56
-        if limpo.rfind(",") > limpo.rfind("."):
-            limpo = limpo.replace(".", "").replace(",", ".")
-        else:
-            limpo = limpo.replace(",", "")
-    elif "," in limpo:
-        limpo = limpo.replace(",", ".")
-    try:
-        num = float(limpo)
-        return num if num > 0 else None
-    except ValueError:
-        return None
 
 
 def _parse_int(valor: str | None) -> int | None:
@@ -397,9 +334,9 @@ def resolver_edicoes_prioritarias(
             if edicao in vistas:
                 continue
             ed_norm = _normalizar_token_edicao(edicao)
-            sigla_norm = extrair_set_code(edicao).lower()
+            sigla_eq = equivalentes_set_code(extrair_set_code(edicao))
             nome_sem_sigla = _normalizar_token_edicao(re.sub(r"\s*\([^)]+\)\s*$", "", edicao))
-            if token in {ed_norm, sigla_norm, nome_sem_sigla}:
+            if token in ({ed_norm, nome_sem_sigla} | sigla_eq):
                 resolvidas.append(edicao)
                 vistas.add(edicao)
     return resolvidas

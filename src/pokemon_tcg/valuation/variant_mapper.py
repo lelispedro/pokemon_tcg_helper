@@ -109,16 +109,10 @@ SET_TOTAL_BASE: dict[str, str] = {
     "PBL": "084",
 }
 
-# Siglas do pkmn.gg que diferem da sigla `ed=` na LigaPokémon
-LIGA_SET_CODE_OVERRIDE: dict[str, str] = {
-    "SVI": "SV1",
-}
-
-
-def resolve_liga_set_code(set_code: str) -> str:
-    """Converte a sigla do pkmn.gg para a sigla oficial `ed=` da LigaPokémon."""
-    code = (set_code or "").strip().upper()
-    return LIGA_SET_CODE_OVERRIDE.get(code, code)
+from pokemon_tcg.normalizacao import (
+    LIGA_SET_CODE_OVERRIDE,
+    resolve_liga_set_code,
+)
 
 
 def resolve_total_base(set_code: str, raw_total_base: str = "") -> str:

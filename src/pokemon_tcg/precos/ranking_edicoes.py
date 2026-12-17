@@ -3,13 +3,20 @@
 from __future__ import annotations
 
 import csv
-import re
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
 
 from pokemon_tcg.config import EDICOES_DIR, VALUATION_ANALYTICS_DIR
+from pokemon_tcg.normalizacao import (
+    canonical_set_code,
+    extrair_set_code,
+    mapear_colunas_csv as _mapear_colunas,
+    normalizar_numero_carta as _normalizar_numero,
+    normalizar_variante_liga as _normalizar_variante,
+    parse_preco as _parse_preco,
+)
 
 IDIOMAS_ACEITOS = {"portugues", "português", "pt", "pt-br"}
 ESTADOS_ACEITOS = {"nm", "sp"}
@@ -32,78 +39,6 @@ class RankingEdicao:
     custo_medio_por_carta: float
     valor_possuido_medio: float
     snapshot_data: str | None
-
-
-def extrair_set_code(edicao: str) -> str:
-    """Extrai a sigla entre parênteses (ex.: 'Stellar Crown (SCR)' -> 'SCR')."""
-    match = re.search(r"\(([^)]+)\)", edicao)
-    if match:
-        return match.group(1).strip().upper()
-    return edicao.strip().upper()
-
-
-def _normalizar_numero(numero: str) -> str:
-    limpo = numero.strip()
-    if limpo.isdigit():
-        return limpo.zfill(3)
-    return limpo.upper()
-
-
-def _normalizar_variante(variante: str) -> str:
-    v = variante.strip()
-    mapa = {
-        "holofoil": "Foil",
-        "reverse holofoil": "Reverse Foil",
-        "reverse foil": "Reverse Foil",
-        "normal": "Normal",
-    }
-    return mapa.get(v.lower(), v or "Normal")
-
-
-def _parse_preco(valor: str | None) -> float | None:
-    if not valor:
-        return None
-    limpo = re.sub(r"[^\d,.\-]", "", valor.strip())
-    if not limpo:
-        return None
-    if "," in limpo and "." in limpo:
-        if limpo.rfind(",") > limpo.rfind("."):
-            limpo = limpo.replace(".", "").replace(",", ".")
-        else:
-            limpo = limpo.replace(",", "")
-    elif "," in limpo:
-        limpo = limpo.replace(",", ".")
-    try:
-        num = float(limpo)
-        return num if num > 0 else None
-    except ValueError:
-        return None
-
-
-def _normalizar_chave_coluna(nome: str) -> str:
-    return re.sub(r"\s+", " ", nome.strip().lower())
-
-
-def _mapear_colunas(fieldnames: Sequence[str] | None) -> dict[str, str]:
-    if not fieldnames:
-        return {}
-    aliases = {
-        "edicao": {"edicao", "edição", "set", "colecao", "coleção"},
-        "numero": {"numero", "número", "numero_carta", "num"},
-        "variante": {"variante", "variante_necessaria", "versao", "versão"},
-        "loja": {"loja", "nome da loja", "nome_loja", "vendedor"},
-        "preco_brl": {"preco_brl", "preço brl", "preco brl", "preco", "preço", "valor"},
-        "idioma": {"idioma", "lang", "lingua", "língua"},
-        "estado": {"estado", "conservacao", "conservação", "qualidade", "condicao", "condição"},
-    }
-    normalizados = {_normalizar_chave_coluna(col): col for col in fieldnames}
-    mapa: dict[str, str] = {}
-    for canonico, conjunto in aliases.items():
-        for alias in conjunto:
-            if alias in normalizados:
-                mapa[canonico] = normalizados[alias]
-                break
-    return mapa
 
 
 def carregar_ultimo_snapshot(
@@ -137,7 +72,7 @@ def carregar_ultimo_snapshot(
     resumo_valor: dict[str, float] = defaultdict(float)
 
     for row in df_latest.itertuples(index=False):
-        set_code = str(getattr(row, "set_code", "")).strip().upper()
+        set_code = canonical_set_code(str(getattr(row, "set_code", "")))
         numero = _normalizar_numero(str(getattr(row, "numero", "")))
         variante = _normalizar_variante(str(getattr(row, "variante_liga", "")))
         valor = float(getattr(row, "valor_total_medio", 0.0) or 0.0)
@@ -191,7 +126,7 @@ def calcular_ranking_edicoes(
                 if not edicao and not numero:
                     continue
 
-                set_code = extrair_set_code(edicao)
+                set_code = canonical_set_code(extrair_set_code(edicao))
                 edicao_por_set_code.setdefault(set_code, edicao)
                 num_norm = _normalizar_numero(numero)
                 var_norm = _normalizar_variante(variante)
@@ -244,7 +179,7 @@ def calcular_ranking_edicoes(
 
     itens_sem_rank: list[RankingEdicao] = []
     for edicao, st in stats.items():
-        set_code = extrair_set_code(edicao)
+        set_code = canonical_set_code(extrair_set_code(edicao))
         qtd_possuidas, valor_possuido = resumo_snapshot.get(set_code, (0, 0.0))
         qtd_faltantes = int(st["faltantes"])
         qtd_com_estoque = int(st["com_estoque"])

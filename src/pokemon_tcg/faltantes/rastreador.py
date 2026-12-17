@@ -31,6 +31,7 @@ from pokemon_tcg.liga_common import (
     resolver_seletor_variante_liga as _resolver_seletor_variante_liga,
     seletores_ui_para_variante,
 )
+from pokemon_tcg.normalizacao import resolver_sigla_colecao
 
 # ==============================================================================
 # CONFIGURAÇÕES DO USUÁRIO — AJUSTE CONFORME NECESSÁRIO
@@ -75,9 +76,7 @@ MODO_MULTIPLAS_VARIANTES = "todas"
 
 # Mapa opcional para forçar a sigla da edição na LigaPokémon caso o slug/código difira.
 # Exemplo: {"paldea-evolved": "PAL", "obsidian-flames": "OBF"}
-MAPA_SIGLAS_OVERRIDE: dict[str, str] = {
-    "pitch-black": "PBL",
-}
+MAPA_SIGLAS_OVERRIDE: dict[str, str] = dict(_COLECOES_CFG.get("mapa_siglas_override", {"pitch-black": "PBL"}))
 
 # Faixa PNG (70x15) em base64 contendo os 10 templates exatos (7x15 px) dos dígitos 0..9
 SPRITE_TEMPLATES_B64 = (
@@ -397,7 +396,8 @@ def extrair_cartas_pkmn_gg(page: Page) -> tuple[str, str, list[CartaFaltante]]:
 
     set_slug = dados["setSlug"]
     set_name = dados["setName"]
-    sigla = MAPA_SIGLAS_OVERRIDE.get(set_slug) or dados["setCode"]
+    sigla = resolver_sigla_colecao(set_slug, dados["setCode"], MAPA_SIGLAS_OVERRIDE, para_liga=False)
+    sigla_liga = resolver_sigla_colecao(set_slug, dados["setCode"], MAPA_SIGLAS_OVERRIDE, para_liga=True)
     if not sigla:
         raise RuntimeError(
             f"Não foi possível detectar automaticamente a sigla da edição '{set_name}'. "
@@ -427,7 +427,7 @@ def extrair_cartas_pkmn_gg(page: Page) -> tuple[str, str, list[CartaFaltante]]:
                 CartaFaltante(
                     edicao=f"{set_name} ({sigla})",
                     edicao_slug=set_slug.replace("-", "_"),
-                    sigla_edicao=sigla,
+                    sigla_edicao=sigla_liga,
                     numero=item["numberDisplay"],
                     total_base=item["totalDisplay"],
                     nome=item["name"],

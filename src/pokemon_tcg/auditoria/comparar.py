@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 
 from pokemon_tcg.config import RELATORIOS_DIR
+from pokemon_tcg.normalizacao import canonical_set_code, normalizar_numero_carta
 
 PASTA_RELATORIOS = RELATORIOS_DIR
 
@@ -47,22 +48,18 @@ def _remover_acentos(texto: str) -> str:
 
 
 def _norm_edicao(edicao: str) -> str:
-    """Normaliza edição extraindo sigla entre parênteses quando presente."""
+    """Normaliza edição extraindo sigla entre parênteses (com alias SV1 -> SVI)."""
     ed = (edicao or "").strip()
     m = re.search(r"\(([A-Za-z0-9-]+)\)\s*$", ed)
     if m:
-        return m.group(1).upper()
-    return re.sub(r"\s+", " ", _remover_acentos(ed)).upper()
+        return canonical_set_code(m.group(1))
+    norm = re.sub(r"\s+", " ", _remover_acentos(ed)).upper()
+    return canonical_set_code(norm)
 
 
 def _norm_numero(numero: str) -> str:
     """Normaliza número de carta (#1, 001, 001/182 -> 001)."""
-    n = (numero or "").strip().lstrip("#")
-    if "/" in n:
-        n = n.split("/", 1)[0].strip()
-    if n.isdigit():
-        return n.zfill(3)
-    return n.upper()
+    return normalizar_numero_carta(numero)
 
 
 def _norm_variante(variante: str) -> str:
