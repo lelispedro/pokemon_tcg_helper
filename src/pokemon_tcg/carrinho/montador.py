@@ -33,6 +33,10 @@ from pokemon_tcg.config import (
     COMPRAS_DIR,
     get_env_bool,
 )
+from pokemon_tcg.liga_common import (
+    JS_SELECIONAR_OFERTA_LOJA_CARDS_STOCK,
+    seletores_ui_para_variante,
+)
 
 # ==============================================================================
 # CONFIGURAÇÕES DO USUÁRIO — AJUSTE CONFORME NECESSÁRIO
@@ -467,29 +471,9 @@ async def _navegar_carta_com_protecao(
             return True
 
 
-def _resolver_seletor_variante_liga(variante: str) -> str | None:
-    """Mapeia a variante do CSV para o checkbox correspondente na LigaPokémon."""
-    v = variante.strip().lower()
-    if v == "normal":
-        return "#field_4_0"
-    if v == "holofoil":
-        return "#field_4_1"
-    if v == "reverse foil" or "energy" in v:
-        return "#field_4_2"
-    if v == "master ball":
-        return "#field_4_14"
-    if v == "poke ball" or "ball" in v or "rocket" in v:
-        return "#field_4_15"
-    return None
-
-
 async def _aplicar_filtros_e_localizar_oferta(page: Page, item: ItemCarrinho) -> dict[str, Any]:
     """Aplica filtros estritos na UI e localiza o anúncio da loja específica."""
-    seletor_variante = _resolver_seletor_variante_liga(item.variante)
-
-    seletores = ["#field_6_7", "#field_5_1", "#field_5_2"]
-    if seletor_variante:
-        seletores.append(seletor_variante)
+    seletores = seletores_ui_para_variante(item.variante)
 
     await page.evaluate(
         """(seletores) => {
@@ -511,88 +495,7 @@ async def _aplicar_filtros_e_localizar_oferta(page: Page, item: ItemCarrinho) ->
     await page.wait_for_timeout(250)
 
     return await page.evaluate(
-        """({ lojaAlvo, varianteAlvo, estadoEsperado }) => {
-            const stock = Array.isArray(window.cards_stock) ? window.cards_stock : [];
-            const stores = window.screenfilter?.stores || {};
-            const qualMap = { '2': 'NM', '3': 'SP' };
-            const alvoNorm = lojaAlvo.trim().toLowerCase();
-
-            const extrasCompativel = (extras) => {
-                const ex = Number(extras || 0);
-                const vLower = String(varianteAlvo || '').trim().toLowerCase();
-                if (vLower === 'normal') return ex === 0;
-                if (vLower === 'reverse foil' || vLower.includes('energy')) {
-                    return ex > 0 && ex % 3 === 0 && ex % 43 !== 0 && ex % 47 !== 0;
-                }
-                if (vLower === 'holofoil') {
-                    const ehFoil = ex > 0 && ex % 2 === 0 && ex % 43 !== 0 && ex % 47 !== 0;
-                    return ehFoil || ex === 0;
-                }
-                if (vLower === 'master ball') return ex > 0 && ex % 43 === 0;
-                if (vLower === 'poke ball' || vLower.includes('ball') || vLower.includes('rocket')) {
-                    return ex > 0 && ex % 47 === 0;
-                }
-
-                // Fallback dinâmico via window.screenfilter.extras caso surja outro padrão na coleção
-                const extrasMeta = Object.values(window.screenfilter?.extras || {});
-                const vNorm = String(varianteAlvo || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-                const match = extrasMeta.find(m => {
-                    const lNorm = String(m?.label || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-                    return lNorm && (lNorm === vNorm || lNorm.includes(vNorm) || vNorm.includes(lNorm));
-                });
-                if (match && Number(match.id) > 0) {
-                    return ex > 0 && ex % Number(match.id) === 0;
-                }
-                return false;
-            };
-
-            const candidatosLoja = [];
-            for (const s of stock) {
-                const info = stores[String(s.lj_id)] || stores[s.lj_id] || {};
-                const nomeLoja = (info.lj_name || '').trim();
-                if (nomeLoja.toLowerCase() !== alvoNorm) continue;
-
-                const idiomaOk = String(s.idioma) === '8';
-                const estadoStr = qualMap[String(s.qualid)] || String(s.qualid);
-                const estadoOk = String(s.qualid) === '2' || String(s.qualid) === '3';
-                const gradedOk = Number(s.is_graded || 0) === 0;
-                const varianteOk = extrasCompativel(s.extras);
-
-                candidatosLoja.push({
-                    id: s.id,
-                    p: Number(s.p ?? 9999),
-                    idiomaOk,
-                    estadoOk,
-                    estadoStr,
-                    gradedOk,
-                    varianteOk,
-                    hasBtn: Boolean(document.getElementById(`addtocart_${s.id}`)),
-                });
-            }
-
-            const validos = candidatosLoja.filter(
-                c => c.idiomaOk && c.estadoOk && c.gradedOk && c.varianteOk && c.hasBtn
-            );
-            if (validos.length === 0) {
-                return {
-                    encontrado: false,
-                    qtdAnunciosLoja: candidatosLoja.length,
-                    detalheRejeicao: candidatosLoja.slice(0, 3),
-                };
-            }
-
-            // Prioriza o mesmo estado esperado e a menor posição `p` (menor preço)
-            validos.sort((a, b) => {
-                const matchA = a.estadoStr === estadoEsperado ? 0 : 1;
-                const matchB = b.estadoStr === estadoEsperado ? 0 : 1;
-                return (matchA - matchB) || (a.p - b.p);
-            });
-
-            return {
-                encontrado: true,
-                oferta: validos[0],
-            };
-        }""",
+        JS_SELECIONAR_OFERTA_LOJA_CARDS_STOCK,
         {
             "lojaAlvo": item.loja,
             "varianteAlvo": item.variante,

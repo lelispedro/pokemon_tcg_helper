@@ -26,6 +26,11 @@ from urllib.parse import quote, urljoin
 from playwright.sync_api import BrowserContext, Page, TimeoutError as PlaywrightTimeoutError, sync_playwright
 
 from pokemon_tcg.config import CDP_ENDPOINT as DEFAULT_CDP_ENDPOINT, EDICOES_DIR, load_colecoes_config
+from pokemon_tcg.liga_common import (
+    JS_COLETAR_OFERTAS_CARDS_STOCK,
+    resolver_seletor_variante_liga as _resolver_seletor_variante_liga,
+    seletores_ui_para_variante,
+)
 
 # ==============================================================================
 # CONFIGURAÇÕES DO USUÁRIO — AJUSTE CONFORME NECESSÁRIO
@@ -666,29 +671,9 @@ def _resolver_pagina_carta_liga(
             return page.url
 
 
-def _resolver_seletor_variante_liga(variante: str) -> str | None:
-    """Mapeia a variante extraída do pkmn.gg para o checkbox correspondente na LigaPokémon."""
-    v = variante.strip().lower()
-    if v == "normal":
-        return "#field_4_0"
-    if v == "holofoil":
-        return "#field_4_1"
-    if v == "reverse foil" or "energy" in v:
-        return "#field_4_2"
-    if v == "master ball":
-        return "#field_4_14"
-    if v == "poke ball" or "ball" in v or "rocket" in v:
-        return "#field_4_15"
-    return None
-
-
 def _aplicar_filtros_ui_liga(page: Page, carta: CartaFaltante) -> None:
     """Marca os checkboxes de Português, NM/SP e Variante no DOM quando presentes."""
-    seletor_variante = _resolver_seletor_variante_liga(carta.variante_necessaria)
-
-    seletores = ["#field_6_7", "#field_5_1", "#field_5_2"]
-    if seletor_variante:
-        seletores.append(seletor_variante)
+    seletores = seletores_ui_para_variante(carta.variante_necessaria)
 
     page.evaluate(
         """(seletores) => {
@@ -922,113 +907,13 @@ def coletar_ofertas_liga(
     _aplicar_filtros_ui_liga(page, carta)
 
     dados = page.evaluate(
-        """({ variante, temNormal }) => {
-            if (window.screenfilter && !window.screenfilter.allHtmlCreated) {
-                window.screenfilter.createAllHtml();
-            }
-
-            const stock = Array.isArray(window.cards_stock) ? window.cards_stock : [];
-            const stores = window.screenfilter?.stores || {};
-            const qualMap = { '2': 'NM', '3': 'SP' };
-
-            const extrasValidos = (extras) => {
-                const ex = Number(extras || 0);
-                const vLower = String(variante || '').trim().toLowerCase();
-                if (vLower === 'normal') return ex === 0;
-                if (vLower === 'reverse foil' || vLower.includes('energy')) {
-                    return ex > 0 && ex % 3 === 0 && ex % 43 !== 0 && ex % 47 !== 0;
-                }
-                if (vLower === 'holofoil') {
-                    const ehFoil = ex > 0 && ex % 2 === 0 && ex % 43 !== 0 && ex % 47 !== 0;
-                    return temNormal ? ehFoil : (ehFoil || ex === 0);
-                }
-                if (vLower === 'master ball') return ex > 0 && ex % 43 === 0;
-                if (vLower === 'poke ball' || vLower.includes('ball') || vLower.includes('rocket')) {
-                    return ex > 0 && ex % 47 === 0;
-                }
-
-                // Fallback dinâmico via window.screenfilter.extras caso surja outro padrão na coleção
-                const extrasMeta = Object.values(window.screenfilter?.extras || {});
-                const vNorm = String(variante || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-                const match = extrasMeta.find(m => {
-                    const lNorm = String(m?.label || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-                    return lNorm && (lNorm === vNorm || lNorm.includes(vNorm) || vNorm.includes(lNorm));
-                });
-                if (match && Number(match.id) > 0) {
-                    return ex > 0 && ex % Number(match.id) === 0;
-                }
-                return false;
-            };
-
-            const filtradas = stock.filter(item =>
-                String(item.idioma) === '8' &&
-                (String(item.qualid) === '2' || String(item.qualid) === '3') &&
-                Number(item.is_graded || 0) === 0 &&
-                extrasValidos(item.extras)
-            );
-
-            let spriteUrl = null;
-            const itensFormatados = filtradas.map(item => {
-                let precoTexto = null;
-                let spriteTokens = null;
-
-                if (item.precoFinal != null && item.precoFinal !== '') {
-                    precoTexto = parseFloat(String(item.precoFinal).replace(',', '.'));
-                } else if (item.preco != null && item.preco !== '') {
-                    precoTexto = parseFloat(String(item.preco).replace(',', '.'));
-                } else {
-                    const row = document.getElementById(`mpline_1_${item.id}`);
-                    const priceEl = row?.querySelector('.price .new-price');
-                    if (priceEl && !priceEl.classList.contains('price-with-image')) {
-                        const txt = priceEl.textContent.replace(/[^0-9,.-]/g, '').replace(',', '.');
-                        const parsed = parseFloat(txt);
-                        if (!Number.isNaN(parsed) && parsed > 0) precoTexto = parsed;
-                    } else if (priceEl && priceEl.classList.contains('price-with-image')) {
-                        const tokens = [];
-                        for (const ch of Array.from(priceEl.children)) {
-                            if (ch.classList.contains('imgnum-monet')) continue;
-                            const cs = getComputedStyle(ch);
-                            const bgImg = cs.backgroundImage || '';
-                            if (bgImg.includes('v2.png') || parseFloat(cs.width) <= 4) {
-                                tokens.push('V');
-                                continue;
-                            }
-                            if (bgImg.includes('imgnum')) {
-                                if (!spriteUrl) {
-                                    const m = bgImg.match(/url\\(["']?([^"')]+)["']?\\)/);
-                                    if (m) spriteUrl = m[1].startsWith('//') ? 'https:' + m[1] : m[1];
-                                }
-                                tokens.push(cs.backgroundPosition.trim());
-                            }
-                        }
-                        if (tokens.length > 0) spriteTokens = tokens;
-                    }
-                }
-
-                const storeInfo = stores[String(item.lj_id)] || stores[item.lj_id] || {};
-                const nomeLoja = storeInfo.lj_name || `Loja_${item.lj_id}`;
-                const estoque = item.quantFilter != null ? `${item.quantFilter}+` : '1+';
-
-                return {
-                    id: item.id,
-                    loja: nomeLoja,
-                    preco_texto: precoTexto,
-                    sprite_tokens: spriteTokens,
-                    idioma: 'Português',
-                    estado: qualMap[String(item.qualid)] || String(item.qualid),
-                    estoque,
-                    p: Number(item.p ?? 9999),
-                };
-            });
-
-            return {
-                spriteUrl,
-                itens: itensFormatados,
-            };
-        }""",
+        JS_COLETAR_OFERTAS_CARDS_STOCK,
         {
             "variante": carta.variante_necessaria,
-            "temNormal": carta.tem_versao_normal,
+            "permitirNormalNoHolo": not carta.tem_versao_normal,
+            "estadosPreferidos": ["2", "3"],
+            "fallbackOutrasConservacoes": False,
+            "incluirInfoLoja": True,
         },
     )
 

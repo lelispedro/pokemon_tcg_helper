@@ -9,6 +9,8 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Protocol
 
+from pokemon_tcg.liga_common import JS_COLETAR_OFERTAS_CARDS_STOCK
+
 from .config import ValuationConfig
 
 logger = logging.getLogger(__name__)
@@ -229,100 +231,14 @@ class PlaywrightLigaSummaryFetcher:
           aceita outras conservações (MP/HP/D) da mesma variante antes de acionar fallback.
         """
         dados = self.page.evaluate(
-            """({ variante }) => {
-                if (window.screenfilter && !window.screenfilter.allHtmlCreated) {
-                    window.screenfilter.createAllHtml();
-                }
-                const stock = Array.isArray(window.cards_stock) ? window.cards_stock : [];
-
-                const extrasValidos = (extras) => {
-                    if (!variante) return true;
-                    const ex = Number(extras || 0);
-                    const vLower = String(variante).trim().toLowerCase();
-                    if (vLower === 'normal') return ex === 0;
-                    if (vLower === 'reverse foil' || vLower.includes('energy')) {
-                        if (ex > 0 && ex % 3 === 0 && ex % 43 !== 0 && ex % 47 !== 0) return true;
-                    }
-                    if (vLower === 'holofoil' || vLower === 'foil') {
-                        if (ex > 0 && ex % 2 === 0 && ex % 43 !== 0 && ex % 47 !== 0) return true;
-                    }
-                    if (vLower === 'master ball' && ex > 0 && ex % 43 === 0) return true;
-                    if ((vLower === 'poke ball' || vLower.includes('ball') || vLower.includes('rocket')) && ex > 0 && ex % 47 === 0) {
-                        return true;
-                    }
-
-                    // Checagem dinâmica pelo metadado da própria LigaPokémon
-                    const extrasMeta = Object.values(window.screenfilter?.extras || {});
-                    const vNorm = vLower.replace(/[^a-z0-9]/g, '');
-                    const match = extrasMeta.find(m => {
-                        const lNorm = String(m?.label || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-                        return lNorm && (lNorm === vNorm || lNorm.includes(vNorm) || vNorm.includes(lNorm));
-                    });
-                    if (match && Number(match.id) > 0) {
-                        return ex > 0 && ex % Number(match.id) === 0;
-                    }
-                    return false;
-                };
-
-                const basePt = stock.filter(item =>
-                    String(item.idioma) === '8' &&
-                    Number(item.is_graded || 0) === 0 &&
-                    extrasValidos(item.extras)
-                );
-
-                // Prioriza M/NM/SP (1, 2, 3); se vazio, usa qualquer conservação em PT-BR da mesma variante
-                const boas = basePt.filter(item => ['1', '2', '3'].includes(String(item.qualid)));
-                const filtradas = (!variante || boas.length === 0) ? basePt : boas;
-
-                let spriteUrl = null;
-                const itens = filtradas.map(item => {
-                    let precoTexto = null;
-                    let spriteTokens = null;
-
-                    if (item.precoFinal != null && item.precoFinal !== '') {
-                        precoTexto = parseFloat(String(item.precoFinal).replace(',', '.'));
-                    } else if (item.preco != null && item.preco !== '') {
-                        precoTexto = parseFloat(String(item.preco).replace(',', '.'));
-                    } else {
-                        const row = document.getElementById(`mpline_1_${item.id}`);
-                        const priceEl = row?.querySelector('.price .new-price');
-                        if (priceEl && !priceEl.classList.contains('price-with-image')) {
-                            const txt = priceEl.textContent.replace(/[^0-9,.-]/g, '').replace(',', '.');
-                            const parsed = parseFloat(txt);
-                            if (!Number.isNaN(parsed) && parsed > 0) precoTexto = parsed;
-                        } else if (priceEl && priceEl.classList.contains('price-with-image')) {
-                            const tokens = [];
-                            for (const ch of Array.from(priceEl.children)) {
-                                if (ch.classList.contains('imgnum-monet')) continue;
-                                const cs = getComputedStyle(ch);
-                                const bgImg = cs.backgroundImage || '';
-                                if (bgImg.includes('v2.png') || parseFloat(cs.width) <= 4) {
-                                    tokens.push('V');
-                                    continue;
-                                }
-                                if (bgImg.includes('imgnum')) {
-                                    if (!spriteUrl) {
-                                        const m = bgImg.match(/url\\(["']?([^"')]+)["']?\\)/);
-                                        if (m) spriteUrl = m[1].startsWith('//') ? 'https:' + m[1] : m[1];
-                                    }
-                                    tokens.push(cs.backgroundPosition.trim());
-                                }
-                            }
-                            if (tokens.length > 0) spriteTokens = tokens;
-                        }
-                    }
-
-                    return {
-                        id: item.id,
-                        loja: String(item.lj_id || ''),
-                        preco_texto: precoTexto,
-                        sprite_tokens: spriteTokens,
-                    };
-                });
-
-                return { spriteUrl, itens };
-            }""",
-            {"variante": variante_rc},
+            JS_COLETAR_OFERTAS_CARDS_STOCK,
+            {
+                "variante": variante_rc,
+                "permitirNormalNoHolo": False,
+                "estadosPreferidos": ["1", "2", "3"],
+                "fallbackOutrasConservacoes": True,
+                "incluirInfoLoja": False,
+            },
         )
 
         itens = dados.get("itens") or []
