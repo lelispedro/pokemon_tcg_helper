@@ -1,0 +1,32 @@
+{
+  "colecoes_rastreador": [
+    "https://www.pkmn.gg/series/mega-evolution/ascended-heroes"
+  ],
+  "colecoes_snapshot": [
+    "https://www.pkmn.gg/series/scarlet-violet/paldea-evolved",
+    "https://www.pkmn.gg/series/scarlet-violet/paradox-rift",
+    "https://www.pkmn.gg/series/scarlet-violet/paldean-fates",
+    "https://www.pkmn.gg/series/scarlet-violet/temporal-forces",
+    "https://www.pkmn.gg/series/scarlet-violet/twilight-masquerade",
+    "https://www.pkmn.gg/series/scarlet-violet/shrouded-fable",
+    "https://www.pkmn.gg/series/scarlet-violet/stellar-crown",
+    "https://www.pkmn.gg/series/scarlet-violet/surging-sparks",
+    "https://www.pkmn.gg/series/scarlet-violet/journey-together",
+    "https://www.pkmn.gg/series/scarlet-violet/destined-rivals",
+    "https://www.pkmn.gg/series/scarlet-violet/prismatic-evolutions",
+    "https://www.pkmn.gg/series/scarlet-violet/white-flare",
+    "https://www.pkmn.gg/series/scarlet-violet/black-bolt",
+    "https://www.pkmn.gg/series/mega-evolution/mega-evolution",
+    "https://www.pkmn.gg/series/mega-evolution/phantasmal-flames",
+    "https://www.pkmn.gg/series/mega-evolution/ascended-heroes",
+    "https://www.pkmn.gg/series/mega-evolution/perfect-order",
+    "https://www.pkmn.gg/series/mega-evolution/chaos-rising",
+    "https://www.pkmn.gg/series/mega-evolution/pitch-black",
+    "https://www.pkmn.gg/series/scarlet-violet/scarlet-violet",
+    "https://www.pkmn.gg/series/scarlet-violet/obsidian-flames",
+    "https://www.pkmn.gg/series/scarlet-violet/151"
+  ],
+  "mapa_siglas_override": {
+    "pitch-black": "PBL"
+  }
+}

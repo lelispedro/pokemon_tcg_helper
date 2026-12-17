@@ -1,0 +1,50 @@
+# ==============================================================================
+# Dados locais, entradas de scraping e arquivos de saída gerados na execução
+# ==============================================================================
+data/
+dados_edicoes/
+tmp_dashboard_src/
+
+*.csv
+*.xlsx
+*.xls
+*.parquet
+*.db
+*.sqlite
+*.sqlite3
+*.log
+dashboard_colecao.html
+sprite_cache.json
+
+# ==============================================================================
+# Ambientes virtuais, caches e empacotamento Python
+# ==============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+ENV/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ==============================================================================
+# Variáveis de ambiente, credenciais e sistema/IDE
+# ==============================================================================
+.env
+.env.local
+.env.*.local
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
