@@ -10,6 +10,12 @@ from dataclasses import dataclass
 from typing import Any, Callable, Protocol
 
 from pokemon_tcg.liga_common import JS_COLETAR_OFERTAS_CARDS_STOCK
+from pokemon_tcg.liga_navegacao import UserAbortException, resolver_pagina_carta_liga
+from pokemon_tcg.liga_sprites import (
+    calibrar_sprite_via_ocr,
+    carregar_cache_sprites,
+    decodificar_preco_sprite_tokens,
+)
 
 from .config import ValuationConfig
 
@@ -113,60 +119,53 @@ class PlaywrightLigaSummaryFetcher:
         self._last_url: str | None = None
         self._pause_patched = False
 
-    def _ensure_timeout_pause_handler(self, rc: Any) -> None:
-        """Substitui o input() bloqueante do rastrear_colecao por leitura com timeout de 30s."""
-        if self._pause_patched:
-            return
+    def _aguardar_com_timeout(self, page: Any, motivo: str, contexto_carta: str, url: str) -> str:
+        """Substitui o input() bloqueante por leitura com timeout configurável."""
         timeout_sec = self.pause_timeout_sec
+        print("\a", end="", flush=True)
+        print(f"\n{motivo}")
+        print("=" * 78)
+        print("⚠️  INTERVENÇÃO MANUAL NECESSÁRIA NA LIGAPOKÉMON!")
+        print(f"Carta em andamento: {contexto_carta}")
+        print(f"URL atual: {url}")
+        print(f"Condição: {motivo}")
+        print(f"Timeout automático: {int(timeout_sec)}s (sem resposta -> pula a carta)")
+        print("-" * 78)
+        print("  [c] ou ENTER : Tentar novamente | [m] : Manual | [p] : Pular | [s] : Sair")
+        print("=" * 78)
 
-        def _aguardar_com_timeout(page: Any, motivo: str, contexto_carta: str, url: str) -> str:
-            print("\a", end="", flush=True)
-            print(f"\n{motivo}")
-            print("=" * 78)
-            print("⚠️  INTERVENÇÃO MANUAL NECESSÁRIA NA LIGAPOKÉMON!")
-            print(f"Carta em andamento: {contexto_carta}")
-            print(f"URL atual: {url}")
-            print(f"Condição: {motivo}")
-            print(f"Timeout automático: {int(timeout_sec)}s (sem resposta -> pula a carta)")
-            print("-" * 78)
-            print("  [c] ou ENTER : Tentar novamente | [m] : Manual | [p] : Pular | [s] : Sair")
-            print("=" * 78)
-
-            deadline = time.monotonic() + timeout_sec
-            while time.monotonic() < deadline:
-                restante = max(1.0, deadline - time.monotonic())
-                resp = _input_with_timeout(
-                    f"Escolha [c / m / p / s] ({int(restante)}s): ",
-                    timeout_sec=restante,
-                )
-                if resp is None:
-                    break
-                if resp in {"s", "sair"}:
-                    raise rc.UserAbortException("Execução encerrada pelo usuário durante intervenção manual.")
-                if resp in {"p", "pular"}:
-                    return "pular"
-                if resp in {"m", "manual"}:
-                    try:
-                        page.wait_for_load_state("domcontentloaded", timeout=5000)
-                        has_stock = page.evaluate("() => typeof window.cards_stock !== 'undefined'")
-                    except Exception:
-                        has_stock = False
-                    if has_stock:
-                        return "manual"
-                    print("[AVISO] Página da carta ainda não carregada (cards_stock ausente).")
-                    continue
-                if resp in {"", "c", "continuar"}:
-                    return "continuar"
-
-            logger.warning(
-                "Timeout de %.0fs sem resposta manual para %s. Pulando carta automaticamente.",
-                timeout_sec,
-                contexto_carta,
+        deadline = time.monotonic() + timeout_sec
+        while time.monotonic() < deadline:
+            restante = max(1.0, deadline - time.monotonic())
+            resp = _input_with_timeout(
+                f"Escolha [c / m / p / s] ({int(restante)}s): ",
+                timeout_sec=restante,
             )
-            return "pular"
+            if resp is None:
+                break
+            if resp in {"s", "sair"}:
+                raise UserAbortException("Execução encerrada pelo usuário durante intervenção manual.")
+            if resp in {"p", "pular"}:
+                return "pular"
+            if resp in {"m", "manual"}:
+                try:
+                    page.wait_for_load_state("domcontentloaded", timeout=5000)
+                    has_stock = page.evaluate("() => typeof window.cards_stock !== 'undefined'")
+                except Exception:
+                    has_stock = False
+                if has_stock:
+                    return "manual"
+                print("[AVISO] Página da carta ainda não carregada (cards_stock ausente).")
+                continue
+            if resp in {"", "c", "continuar"}:
+                return "continuar"
 
-        rc._aguardar_resolucao_humana = _aguardar_com_timeout
-        self._pause_patched = True
+        logger.warning(
+            "Timeout de %.0fs sem resposta manual para %s. Pulando carta automaticamente.",
+            timeout_sec,
+            contexto_carta,
+        )
+        return "pular"
 
     def fetch_variant_summary(
         self,
@@ -177,42 +176,35 @@ class PlaywrightLigaSummaryFetcher:
         Abre a página da carta na LigaPokémon (reaproveitando a aba se for fallback da mesma carta)
         e extrai Preço Médio e Preço Mínimo em BRL para a variante equivalente.
         """
-        from pokemon_tcg.faltantes import rastreador as rc
-
-        self._ensure_timeout_pause_handler(rc)
-
         if self.sprite_cache is None:
-            self.sprite_cache = rc._carregar_cache_sprites()
+            self.sprite_cache = carregar_cache_sprites()
 
         variante_rc = "Holofoil" if variante_liga.lower() == "foil" else variante_liga
         liga_ed = target.liga_set_code or target.set_code
-        carta_rc = rc.CartaFaltante(
-            edicao=target.set_code,
-            edicao_slug=target.set_code.lower(),
-            sigla_edicao=liga_ed,
-            numero=target.card_number,
-            total_base=target.total_base,
-            nome=target.card_name,
-            variante_necessaria=variante_rc,
-            tem_versao_normal=(variante_rc.lower() != "normal"),
-            preco_usd=None,
-        )
 
         card_key = (target.set_code, target.card_number)
         if self._last_card_key == card_key and self._last_url:
             url_carta = self._last_url
         else:
             contexto = f"{target.set_code} #{target.card_number} - {target.card_name} ({variante_rc})"
-            url_carta = rc._resolver_pagina_carta_liga(self.page, carta_rc, contexto)
+            url_carta = resolver_pagina_carta_liga(
+                page=self.page,
+                nome=target.card_name,
+                numero=target.card_number,
+                total_base=target.total_base,
+                sigla_edicao=liga_ed,
+                contexto_carta=contexto,
+                pause_handler=self._aguardar_com_timeout,
+            )
             if not url_carta:
                 raise SkipCardException(f"Carta pulada durante resolução: {contexto}")
             self._last_card_key = card_key
             self._last_url = url_carta
 
         if target.single_variant:
-            precos = self._coletar_precos_valuation(rc, variante_rc=None)
+            precos = self._coletar_precos_valuation(variante_rc=None)
         else:
-            precos = self._coletar_precos_valuation(rc, variante_rc=variante_rc)
+            precos = self._coletar_precos_valuation(variante_rc=variante_rc)
 
         if not precos:
             return None, None
@@ -221,7 +213,7 @@ class PlaywrightLigaSummaryFetcher:
         preco_medio = round(sum(precos) / len(precos), 2)
         return preco_medio, preco_minimo
 
-    def _coletar_precos_valuation(self, rc: Any, variante_rc: str | None) -> list[float]:
+    def _coletar_precos_valuation(self, variante_rc: str | None) -> list[float]:
         """
         Extrai preços em PT-BR (`idioma === '8'`, não graduadas) a partir de `window.cards_stock`
         e decodifica sprites CSS via `rastrear_colecao`.
@@ -252,7 +244,7 @@ class PlaywrightLigaSummaryFetcher:
                 em_cache = sprite_url in (self.sprite_cache or {})
                 logger.info("[SPRITE] URL detectada: %s (em cache: %s)", sprite_url, "Sim" if em_cache else "Não")
                 self._sprites_logadas.add(sprite_url)
-            mapa_pos_digito = rc._calibrar_sprite_via_ocr(
+            mapa_pos_digito = calibrar_sprite_via_ocr(
                 self.page,
                 sprite_url,
                 itens,
@@ -263,7 +255,7 @@ class PlaywrightLigaSummaryFetcher:
         for item in itens:
             preco_brl = item.get("preco_texto")
             if preco_brl is None:
-                preco_brl, _ = rc._decodificar_preco_sprite_tokens(
+                preco_brl, _ = decodificar_preco_sprite_tokens(
                     item.get("sprite_tokens"),
                     mapa_pos_digito,
                 )

@@ -1224,9 +1224,8 @@ def executar_pipeline(
     exportar_consolidado_e_sem_estoque(cfg.pasta_saida, ofertas_por_carta, metadados_cartas)
 
     ranking_edicoes = calcular_ranking_edicoes(
-        arquivos_edicoes=arquivos,
-        pasta_edicoes=cfg.pasta_entrada,
         analytics_dir=cfg.analytics_dir,
+        dados_precarregados=(ofertas_por_carta, metadados_cartas),
     )
     if ranking_edicoes:
         exportar_ranking_edicoes(cfg.pasta_saida, ranking_edicoes)

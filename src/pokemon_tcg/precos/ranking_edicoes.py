@@ -6,7 +6,7 @@ import csv
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from pokemon_tcg.config import EDICOES_DIR, VALUATION_ANALYTICS_DIR
 from pokemon_tcg.normalizacao import (
@@ -91,70 +91,92 @@ def calcular_ranking_edicoes(
     arquivos_edicoes: Iterable[Path] | None = None,
     pasta_edicoes: Path = EDICOES_DIR,
     analytics_dir: Path = VALUATION_ANALYTICS_DIR,
+    dados_precarregados: tuple[Mapping[Any, Sequence[Any]], Mapping[Any, Any]] | None = None,
 ) -> list[RankingEdicao]:
     """Calcula o ranking das edições ordenadas pelo menor custo médio para completar."""
-    if arquivos_edicoes is None:
-        arquivos = sorted(pasta_edicoes.glob("*.csv")) if pasta_edicoes.is_dir() else []
-    else:
-        arquivos = list(arquivos_edicoes)
-
-    if not arquivos:
-        return []
-
     snapshot_data, possuidas_keys, resumo_snapshot = carregar_ultimo_snapshot(analytics_dir)
 
     # Mapeia (edicao, num_norm, var_norm) -> lista de preços válidos em BRL
     precos_por_carta: dict[tuple[str, str, str], list[float]] = {}
     edicao_por_set_code: dict[str, str] = {}
 
-    for caminho in arquivos:
-        if not caminho.is_file():
-            continue
-        with caminho.open("r", encoding="utf-8-sig", newline="") as f:
-            amostra = f.read(4096)
-            f.seek(0)
-            if not amostra.strip():
+    if dados_precarregados is not None:
+        ofertas_por_carta, metadados_cartas = dados_precarregados
+        for carta in metadados_cartas:
+            edicao = str(getattr(carta, "edicao", "")).strip()
+            numero = str(getattr(carta, "numero", "")).strip()
+            variante = str(getattr(carta, "variante", "")).strip() or "Normal"
+            if not edicao and not numero:
                 continue
-            delim = ";" if amostra.count(";") > amostra.count(",") else ","
-            leitor = csv.DictReader(f, delimiter=delim)
-            col = _mapear_colunas(leitor.fieldnames)
 
-            for row in leitor:
-                edicao = (row.get(col.get("edicao", ""), "") or "").strip()
-                numero = (row.get(col.get("numero", ""), "") or "").strip()
-                variante = (row.get(col.get("variante", ""), "") or "").strip() or "Normal"
-                if not edicao and not numero:
+            set_code = canonical_set_code(extrair_set_code(edicao))
+            edicao_por_set_code.setdefault(set_code, edicao)
+            num_norm = _normalizar_numero(numero)
+            var_norm = _normalizar_variante(variante)
+
+            if (set_code, num_norm, var_norm) in possuidas_keys:
+                continue
+
+            chave = (edicao, num_norm, var_norm)
+            precos = [float(o.preco_brl) for o in ofertas_por_carta.get(carta, ())]
+            precos_por_carta[chave] = precos
+    else:
+        if arquivos_edicoes is None:
+            arquivos = sorted(pasta_edicoes.glob("*.csv")) if pasta_edicoes.is_dir() else []
+        else:
+            arquivos = list(arquivos_edicoes)
+
+        if not arquivos:
+            return []
+
+        for caminho in arquivos:
+            if not caminho.is_file():
+                continue
+            with caminho.open("r", encoding="utf-8-sig", newline="") as f:
+                amostra = f.read(4096)
+                f.seek(0)
+                if not amostra.strip():
                     continue
+                delim = ";" if amostra.count(";") > amostra.count(",") else ","
+                leitor = csv.DictReader(f, delimiter=delim)
+                col = _mapear_colunas(leitor.fieldnames)
 
-                set_code = canonical_set_code(extrair_set_code(edicao))
-                edicao_por_set_code.setdefault(set_code, edicao)
-                num_norm = _normalizar_numero(numero)
-                var_norm = _normalizar_variante(variante)
+                for row in leitor:
+                    edicao = (row.get(col.get("edicao", ""), "") or "").strip()
+                    numero = (row.get(col.get("numero", ""), "") or "").strip()
+                    variante = (row.get(col.get("variante", ""), "") or "").strip() or "Normal"
+                    if not edicao and not numero:
+                        continue
 
-                # Se a carta já consta no último snapshot como possuída, não conta como faltante
-                if (set_code, num_norm, var_norm) in possuidas_keys:
-                    continue
+                    set_code = canonical_set_code(extrair_set_code(edicao))
+                    edicao_por_set_code.setdefault(set_code, edicao)
+                    num_norm = _normalizar_numero(numero)
+                    var_norm = _normalizar_variante(variante)
 
-                chave = (edicao, num_norm, var_norm)
-                precos_por_carta.setdefault(chave, [])
+                    # Se a carta já consta no último snapshot como possuída, não conta como faltante
+                    if (set_code, num_norm, var_norm) in possuidas_keys:
+                        continue
 
-                loja = (row.get(col.get("loja", ""), "") or "").strip()
-                preco_brl = _parse_preco(row.get(col.get("preco_brl", "")))
-                idioma = (row.get(col.get("idioma", ""), "") or "").strip()
-                estado = (row.get(col.get("estado", ""), "") or "").strip().upper()
+                    chave = (edicao, num_norm, var_norm)
+                    precos_por_carta.setdefault(chave, [])
 
-                if (
-                    not loja
-                    or loja.upper() in {"SEM_ESTOQUE", "APENAS_SPRITE_SEM_PRECO_TEXTO"}
-                    or preco_brl is None
-                ):
-                    continue
-                if idioma and idioma.lower() not in IDIOMAS_ACEITOS:
-                    continue
-                if estado and estado.lower() not in ESTADOS_ACEITOS:
-                    continue
+                    loja = (row.get(col.get("loja", ""), "") or "").strip()
+                    preco_brl = _parse_preco(row.get(col.get("preco_brl", "")))
+                    idioma = (row.get(col.get("idioma", ""), "") or "").strip()
+                    estado = (row.get(col.get("estado", ""), "") or "").strip().upper()
 
-                precos_por_carta[chave].append(preco_brl)
+                    if (
+                        not loja
+                        or loja.upper() in {"SEM_ESTOQUE", "APENAS_SPRITE_SEM_PRECO_TEXTO"}
+                        or preco_brl is None
+                    ):
+                        continue
+                    if idioma and idioma.lower() not in IDIOMAS_ACEITOS:
+                        continue
+                    if estado and estado.lower() not in ESTADOS_ACEITOS:
+                        continue
+
+                    precos_por_carta[chave].append(preco_brl)
 
     # Agrega por edição
     stats: dict[str, dict[str, float | int]] = {}
