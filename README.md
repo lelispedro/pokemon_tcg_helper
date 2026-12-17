@@ -22,12 +22,13 @@ Pokemon/
 │       ├── cli.py               # CLI unificada (`python -m pokemon_tcg <comando>`)
 │       ├── config.py            # Caminhos centralizados e leitura de .env/config
 │       ├── faltantes/           # Coleta de faltantes e ofertas (`rastreador.py`)
-│       ├── precos/              # Otimização MILP/heurística de lojas (`otimizador.py`)
+│       ├── precos/              # Otimização MILP/heurística (`otimizador.py`) e ranking (`ranking_edicoes.py`)
 │       ├── carrinho/            # Montagem automática de carrinhos (`montador.py`)
 │       ├── auditoria/           # Snapshots, raspagem de pedidos e conciliação
 │       └── valuation/           # Histórico de preços (SQLite/Parquet) e dashboard HTML
 ├── tests/
-│   └── test_valuation.py        # Testes unitários
+│   ├── test_otimizador.py       # Testes do otimizador e ranking de edições
+│   └── test_valuation.py        # Testes do módulo de valuation
 └── data/                        # Gerado em execução (não versionado no Git)
 ```
 
@@ -76,6 +77,9 @@ Variáveis disponíveis no `.env`:
 - `PRECO_MAX_CARTA`: teto padrão em BRL por carta no otimizador (padrão `20.0`, ou `none` para sem limite).
 - `MAX_LOJAS`: limite padrão de lojas no relatório detalhado (padrão `4`).
 - `TOP_LOJAS_RANKING`: quantidade de lojas no ranking de cobertura (padrão `15`).
+- `BUDGET_TARGET`: orçamento alvo padrão em BRL para a soma das cartas, sem frete (padrão `none`).
+- `PRIORITY_SETS`: edições prioritárias separadas por vírgula, ex.: `SCR,JTG` (padrão vazio).
+- `STRICT_SETS`: `true` para restringir a otimização apenas às `PRIORITY_SETS` (padrão `false`).
 - `MODO_SIMULACAO`: `true` para simular montagem de carrinho sem clicar em comprar (padrão `true`).
 
 2. Edite [config/colecoes.json](config/colecoes.json) para ajustar:
@@ -108,16 +112,35 @@ python -m pokemon_tcg rastrear
 ---
 
 ### 2. `otimizar` — Otimização de compras por loja
-Consolida os CSVs de `data/edicoes/` e calcula a combinação de lojas que maximiza a cobertura de cartas únicas com o menor número de lojas e menor subtotal, gerando relatórios `.csv` e `.xlsx` em `data/compras/`.
+Consolida os CSVs de `data/edicoes/`, calcula o ranking de edições (`ranking_edicoes.csv`) com base na média de preços e no último snapshot de `valuation`, e resolve a combinação de lojas que maximiza a cobertura de cartas únicas com o menor número de lojas e menor subtotal, gerando relatórios `.csv` e `.xlsx` em `data/compras/`.
+
+> **Premissa de orçamento e lojas:** o modelo **não** calcula nem simula valores de frete; o `--orcamento` (`budget_target`) aplica-se exclusivamente à soma do preço das cartas, priorizando concentrar as compras na menor quantidade de lojas possível.
 
 | Parâmetro | Obrigatório | Padrão | Descrição |
 | --- | --- | --- | --- |
 | `--teto TETO` | Não | `PRECO_MAX_CARTA` (`20.0`) | Teto máximo em BRL por carta (ex.: `15.0`). Aceita `none`, `null`, `sem` ou `ilimitado` para rodar sem teto. |
+| `--orcamento ORCAMENTO`, `--budget ORCAMENTO` | Não | `BUDGET_TARGET` (`none`) | Orçamento alvo total em BRL para a soma das cartas, sem frete (ex.: `200.0` ou `none`). |
+| `--edicao EDICOES`, `--set EDICOES` | Não | `PRIORITY_SETS` (todas) | Edição(ões) prioritária(s) por sigla ou nome (pode repetir a flag ou separar por vírgula, ex.: `--edicao SCR,JTG`). |
+| `--estrito`, `--strict-sets` | Não | `STRICT_SETS` (`false`) | Quando ativado junto de `--edicao`, considera **apenas** cartas das edições informadas. Sem `--estrito`, prioriza essas edições mas aproveita orçamento restante com outras coleções nas lojas já selecionadas. |
+| `--ranking-edicoes` | Não | Desativado | Prioriza automaticamente as coleções mais baratas para completar segundo o ranking de edições (`ranking_edicoes.csv`). |
+| `--max-lojas MAX_LOJAS` | Não | `MAX_LOJAS` (`4`) | Quantidade máxima de lojas para o carrinho detalhado (`melhor_carrinho_detalhado.csv`). |
 
 ```powershell
+# Modo padrão (todas as edições com peso igual, teto R$ 20,00)
 python -m pokemon_tcg otimizar
+
+# Sem teto por carta e com teto customizado
 python -m pokemon_tcg otimizar --teto 15.0
 python -m pokemon_tcg otimizar --teto none
+
+# Orçamento alvo de R$ 200,00 priorizando Stellar Crown (inclui outras coleções nas mesmas lojas se sobrar orçamento)
+python -m pokemon_tcg otimizar --orcamento 200 --edicao SCR
+
+# Orçamento alvo de R$ 200,00 restrito apenas a Stellar Crown e Journey Together
+python -m pokemon_tcg otimizar --orcamento 200 --edicao SCR,JTG --estrito
+
+# Orçamento alvo de R$ 200,00 priorizando automaticamente as coleções mais baratas para completar
+python -m pokemon_tcg otimizar --orcamento 200 --ranking-edicoes
 ```
 
 ---
