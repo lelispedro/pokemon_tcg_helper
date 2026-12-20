@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 
 from pokemon_tcg.config import RELATORIOS_DIR
+from pokemon_tcg.energia import prevenir_suspensao_windows
 from pokemon_tcg.normalizacao import (
     canonical_set_code,
     normalizar_numero_carta,
@@ -355,7 +356,8 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    loja_resolvida, grupos = reconciliar_entrega(args.pre, args.pos, args.pedido, args.loja)
+    with prevenir_suspensao_windows():
+        loja_resolvida, grupos = reconciliar_entrega(args.pre, args.pos, args.pedido, args.loja)
 
     print("\n" + "=" * 76)
     print(f"AUDITORIA DA ENTREGA — LOJA: {loja_resolvida}")

@@ -33,6 +33,7 @@ from pokemon_tcg.config import (
     COMPRAS_DIR,
     get_env_bool,
 )
+from pokemon_tcg.energia import prevenir_suspensao_windows
 from pokemon_tcg.liga_common import (
     JS_SELECIONAR_OFERTA_LOJA_CARDS_STOCK,
     seletores_ui_para_variante,
@@ -848,7 +849,8 @@ def main() -> None:
         f"Itens já no log como ADICIONADO: {len(ja_adicionados)}"
     )
 
-    asyncio.run(_executar_assincrono(por_loja, ja_adicionados, modo_simulacao, qtd_abas))
+    with prevenir_suspensao_windows():
+        asyncio.run(_executar_assincrono(por_loja, ja_adicionados, modo_simulacao, qtd_abas))
 
 
 if __name__ == "__main__":

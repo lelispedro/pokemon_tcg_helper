@@ -30,6 +30,7 @@ from pokemon_tcg.config import (
     get_env_float,
     get_env_int,
 )
+from pokemon_tcg.energia import prevenir_suspensao_windows
 from pokemon_tcg.normalizacao import (
     ALIASES_COLUNAS_OFERTAS as ALIASES_COLUNAS,
     equivalentes_set_code,
@@ -1398,7 +1399,8 @@ def main() -> None:
         use_ranking_edicoes=args.ranking_edicoes,
         max_lojas=args.max_lojas,
     )
-    executar_pipeline(config=cfg)
+    with prevenir_suspensao_windows():
+        executar_pipeline(config=cfg)
 
 
 if __name__ == "__main__":

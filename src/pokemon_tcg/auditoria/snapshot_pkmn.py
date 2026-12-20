@@ -20,6 +20,7 @@ from pokemon_tcg.config import (
     SNAPSHOTS_DIR,
     load_colecoes_config,
 )
+from pokemon_tcg.energia import prevenir_suspensao_windows, reforcar_anti_suspensao
 
 # ==============================================================================
 # CONFIGURAÇÕES DO USUÁRIO
@@ -299,7 +300,7 @@ def main() -> None:
     saida_csv = _proximo_arquivo_snapshot(PASTA_SNAPSHOTS)
 
     todas_linhas: list[list[str]] = []
-    with sync_playwright() as p:
+    with prevenir_suspensao_windows(), sync_playwright() as p:
         print(f"Conectando ao Chrome via CDP em {CDP_ENDPOINT}...")
         browser = p.chromium.connect_over_cdp(CDP_ENDPOINT)
         if not browser.contexts:
@@ -310,6 +311,7 @@ def main() -> None:
         try:
             total = len(COLECOES_URLS)
             for idx, url in enumerate(COLECOES_URLS, start=1):
+                reforcar_anti_suspensao()
                 url_limpa = url.strip()
                 print(f"\n[{idx}/{total}] Capturando snapshot de: {url_limpa}")
                 if pkmn_page.url.rstrip("/") != url_limpa.rstrip("/"):

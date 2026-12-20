@@ -5,6 +5,8 @@ from __future__ import annotations
 import importlib
 import sys
 
+from pokemon_tcg.energia import prevenir_suspensao_windows
+
 COMANDOS: dict[str, tuple[str, str]] = {
     "rastrear": (
         "pokemon_tcg.faltantes.rastreador",
@@ -64,7 +66,8 @@ def main(argv: list[str] | None = None) -> None:
     modulo_path, _ = COMANDOS[comando]
     modulo = importlib.import_module(modulo_path)
     sys.argv = [f"pokemon-tcg {comando}", *args[1:]]
-    modulo.main()
+    with prevenir_suspensao_windows():
+        modulo.main()
 
 
 if __name__ == "__main__":

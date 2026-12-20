@@ -26,6 +26,7 @@ from urllib.parse import quote, urljoin
 from playwright.sync_api import BrowserContext, Page, TimeoutError as PlaywrightTimeoutError, sync_playwright
 
 from pokemon_tcg.config import CDP_ENDPOINT as DEFAULT_CDP_ENDPOINT, EDICOES_DIR, load_colecoes_config
+from pokemon_tcg.energia import prevenir_suspensao_windows, reforcar_anti_suspensao
 from pokemon_tcg.liga_common import (
     JS_COLETAR_OFERTAS_CARDS_STOCK,
     resolver_seletor_variante_liga as _resolver_seletor_variante_liga,
@@ -766,7 +767,7 @@ def main(argv: list[str] | None = None) -> None:
     cache_sprites = _carregar_cache_sprites()
     sprites_logadas: set[str] = set()
 
-    with sync_playwright() as p:
+    with prevenir_suspensao_windows(), sync_playwright() as p:
         print(f"Conectando ao Chrome via CDP em {CDP_ENDPOINT}...")
         browser = p.chromium.connect_over_cdp(CDP_ENDPOINT)
         if not browser.contexts:
@@ -782,6 +783,7 @@ def main(argv: list[str] | None = None) -> None:
         try:
             total_colecoes = len(COLECOES_URLS)
             for idx_col, colecao_url in enumerate(COLECOES_URLS, start=1):
+                reforcar_anti_suspensao()
                 print("\n" + "#" * 78)
                 print(f"COLEÇÃO [{idx_col}/{total_colecoes}]: {colecao_url}")
                 print("#" * 78)

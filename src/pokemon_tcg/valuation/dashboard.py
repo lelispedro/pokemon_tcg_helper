@@ -28,6 +28,7 @@ from pokemon_tcg.config import (
     DASHBOARD_TMP_DIR,
     VALUATION_ANALYTICS_DIR,
 )
+from pokemon_tcg.energia import prevenir_suspensao_windows, reforcar_anti_suspensao
 
 logging.basicConfig(
     level=logging.INFO,
@@ -1812,13 +1813,16 @@ def main() -> None:
     if args.watch_interval > 0:
         logger.info("Modo loop ativo: atualizando a cada %d segundos. Pressione Ctrl+C para parar.", args.watch_interval)
         try:
-            while True:
-                generate_dashboard(parquet_path, csv_path, args.output, args.tmp_dir)
-                time.sleep(args.watch_interval)
+            with prevenir_suspensao_windows(logger):
+                while True:
+                    reforcar_anti_suspensao()
+                    generate_dashboard(parquet_path, csv_path, args.output, args.tmp_dir)
+                    time.sleep(args.watch_interval)
         except KeyboardInterrupt:
             logger.info("Atualização contínua encerrada pelo usuário.")
     else:
-        generate_dashboard(parquet_path, csv_path, args.output, args.tmp_dir)
+        with prevenir_suspensao_windows(logger):
+            generate_dashboard(parquet_path, csv_path, args.output, args.tmp_dir)
 
 
 if __name__ == "__main__":

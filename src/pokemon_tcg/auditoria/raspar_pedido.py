@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import BrowserContext, Page, sync_playwright
 
 from pokemon_tcg.config import CDP_ENDPOINT as DEFAULT_CDP_ENDPOINT, PEDIDOS_DIR
+from pokemon_tcg.energia import prevenir_suspensao_windows
 from pokemon_tcg.normalizacao import normalizar_variante_pkmn as _normalizar_variante
 
 # ==============================================================================
@@ -264,7 +265,7 @@ def main() -> None:
     PASTA_PEDIDOS.mkdir(parents=True, exist_ok=True)
     saida_csv = PASTA_PEDIDOS / f"pedido_{codigo_fmt}.csv"
 
-    with sync_playwright() as p:
+    with prevenir_suspensao_windows(), sync_playwright() as p:
         print(f"Conectando ao Chrome via CDP em {CDP_ENDPOINT}...")
         browser = p.chromium.connect_over_cdp(CDP_ENDPOINT)
         if not browser.contexts:

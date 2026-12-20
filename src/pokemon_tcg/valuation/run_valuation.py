@@ -4,17 +4,16 @@ from __future__ import annotations
 
 import argparse
 import csv
-import ctypes
 import json
 import logging
 import re
-import sys
 import time
-from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
+
+from pokemon_tcg.energia import prevenir_suspensao_windows, reforcar_anti_suspensao
 
 from .config import ValuationConfig
 from .scraper_valuation import (
@@ -206,32 +205,7 @@ def _format_duration(seconds: float) -> str:
 
 def _refresh_windows_sleep_guard() -> None:
     """Reforça ao Windows que o sistema deve permanecer ativo durante a execução."""
-    if sys.platform != "win32":
-        return
-    try:
-        # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
-        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
-    except Exception:
-        pass
-
-
-@contextmanager
-def _prevent_windows_sleep():
-    """Impede que o Windows entre em suspensão (modo dormir) durante a execução."""
-    if sys.platform != "win32":
-        yield
-        return
-
-    _refresh_windows_sleep_guard()
-    logger.info("Modo de suspensão do Windows desativado temporariamente durante a coleta.")
-    try:
-        yield
-    finally:
-        try:
-            # ES_CONTINUOUS (restaura política padrão de energia)
-            ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)
-        except Exception:
-            pass
+    reforcar_anti_suspensao()
 
 
 def _print_terminal_summary(
@@ -332,7 +306,7 @@ def run_pipeline(
     data_coleta: str | None = None,
 ) -> dict[str, Any]:
     """Executa o pipeline completo de valuation de forma idempotente e resiliente."""
-    with _prevent_windows_sleep():
+    with prevenir_suspensao_windows(logger):
         return _run_pipeline_impl(snapshot_path, config=config, fetcher=fetcher, data_coleta=data_coleta)
 
 
