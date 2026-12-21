@@ -13,6 +13,7 @@ Chart.js via CDN + filtros dinâmicos em JavaScript).
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import logging
 import shutil
@@ -26,10 +27,24 @@ import pandas as pd
 from pokemon_tcg.config import (
     DASHBOARD_HTML_PATH,
     DASHBOARD_TMP_DIR,
+    EDICOES_DIR,
     VALUATION_ANALYTICS_DIR,
 )
 from pokemon_tcg.energia import prevenir_suspensao_windows, reforcar_anti_suspensao
-from pokemon_tcg.precos.ranking_edicoes import calcular_ranking_edicoes
+from pokemon_tcg.normalizacao import (
+    canonical_set_code,
+    extrair_set_code,
+    mapear_colunas_csv,
+    normalizar_numero_carta,
+    normalizar_variante_liga,
+    parse_preco,
+)
+from pokemon_tcg.precos.ranking_edicoes import (
+    ESTADOS_ACEITOS,
+    IDIOMAS_ACEITOS,
+    calcular_ranking_edicoes,
+    carregar_ultimo_snapshot,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -310,10 +325,103 @@ def prepare_granular_dataframe(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def _carregar_cartas_faltantes_por_edicao() -> dict[str, list[dict[str, Any]]]:
+    """Carrega a relação de cartas faltantes por edição a partir de `EDICOES_DIR`."""
+    if not EDICOES_DIR.is_dir():
+        return {}
+
+    _, possuidas_keys, _ = carregar_ultimo_snapshot(DEFAULT_ANALYTICS_DIR)
+    agregado: dict[tuple[str, str, str], dict[str, Any]] = {}
+
+    for caminho in sorted(EDICOES_DIR.glob("*.csv")):
+        if not caminho.is_file():
+            continue
+        with caminho.open("r", encoding="utf-8-sig", newline="") as f:
+            amostra = f.read(4096)
+            f.seek(0)
+            if not amostra.strip():
+                continue
+            delim = ";" if amostra.count(";") > amostra.count(",") else ","
+            leitor = csv.DictReader(f, delimiter=delim)
+            col = mapear_colunas_csv(leitor.fieldnames)
+
+            for row in leitor:
+                edicao = (row.get(col.get("edicao", ""), "") or "").strip()
+                numero = (row.get(col.get("numero", ""), "") or "").strip()
+                variante = (row.get(col.get("variante", ""), "") or "").strip() or "Normal"
+                if not edicao and not numero:
+                    continue
+
+                set_code = canonical_set_code(extrair_set_code(edicao))
+                num_norm = normalizar_numero_carta(numero)
+                var_norm = normalizar_variante_liga(variante)
+                if (set_code, num_norm, var_norm) in possuidas_keys:
+                    continue
+
+                chave = (edicao, num_norm, var_norm)
+                entry = agregado.setdefault(
+                    chave,
+                    {
+                        "numero": num_norm,
+                        "nome": (row.get(col.get("nome", ""), "") or "").strip() or f"Carta #{num_norm}",
+                        "variante": var_norm,
+                        "precos": [],
+                        "url": "",
+                    },
+                )
+                url = (row.get(col.get("url", ""), "") or "").strip()
+                if url and not entry["url"]:
+                    entry["url"] = url
+
+                loja = (row.get(col.get("loja", ""), "") or "").strip()
+                preco_brl = parse_preco(row.get(col.get("preco_brl", "")))
+                idioma = (row.get(col.get("idioma", ""), "") or "").strip()
+                estado = (row.get(col.get("estado", ""), "") or "").strip().upper()
+                if (
+                    not loja
+                    or loja.upper() in {"SEM_ESTOQUE", "APENAS_SPRITE_SEM_PRECO_TEXTO"}
+                    or preco_brl is None
+                ):
+                    continue
+                if idioma and idioma.lower() not in IDIOMAS_ACEITOS:
+                    continue
+                if estado and estado.lower() not in ESTADOS_ACEITOS:
+                    continue
+                entry["precos"].append(preco_brl)
+
+    por_edicao: dict[str, list[dict[str, Any]]] = {}
+    for (edicao, _num, _var), entry in agregado.items():
+        precos = entry["precos"]
+        custo_med = round(sum(precos) / len(precos), 2) if precos else None
+        custo_min = round(min(precos), 2) if precos else None
+        por_edicao.setdefault(edicao, []).append(
+            {
+                "numero": entry["numero"],
+                "nome": entry["nome"],
+                "variante": entry["variante"],
+                "qtd_ofertas": len(precos),
+                "custo_medio": custo_med,
+                "custo_minimo": custo_min,
+                "url": entry["url"],
+            }
+        )
+
+    for cartas in por_edicao.values():
+        cartas.sort(
+            key=lambda c: (
+                c["custo_medio"] is None,
+                -(c["custo_medio"] or 0.0),
+                c["numero"],
+            )
+        )
+    return por_edicao
+
+
 def build_ranking_edicoes_payload() -> list[dict[str, Any]]:
     """Calcula e serializa o ranking das edições para o payload do dashboard."""
     try:
         ranking = calcular_ranking_edicoes()
+        cartas_por_edicao = _carregar_cartas_faltantes_por_edicao()
     except Exception as exc:
         logger.warning("Não foi possível calcular ranking das edições: %s", exc)
         return []
@@ -334,6 +442,7 @@ def build_ranking_edicoes_payload() -> list[dict[str, Any]]:
             "custo_medio_por_carta": item.custo_medio_por_carta,
             "valor_possuido_medio": item.valor_possuido_medio,
             "snapshot_data": item.snapshot_data,
+            "cartas_faltantes": cartas_por_edicao.get(item.edicao, []),
         }
         for item in ranking
     ]
@@ -984,20 +1093,26 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       max-width: 260px;
     }
     .rank-list-row {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: minmax(260px, 1.35fr) minmax(220px, 1fr) minmax(180px, 0.85fr);
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      gap: 16px;
       padding: 10px 0;
       border-bottom: 1px solid var(--border);
+    }
+    @media (max-width: 820px) {
+      .rank-list-row {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      .rank-cost-col { text-align: left; }
     }
     .rank-list-row:last-child { border-bottom: 0; }
     .rank-set-col {
       display: flex;
       align-items: center;
       gap: 10px;
-      min-width: 220px;
+      min-width: 0;
     }
     .rank-badge {
       width: 30px;
@@ -1017,9 +1132,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       color: #15803d;
     }
     .rank-progress-col {
-      flex: 1;
-      min-width: 190px;
-      max-width: 340px;
+      width: 100%;
+      min-width: 0;
     }
     .rank-progress-meta {
       display: flex;
@@ -1045,6 +1159,57 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       min-width: 165px;
       font-variant-numeric: tabular-nums;
     }
+    .rank-row-item {
+      border-bottom: 1px solid var(--border);
+    }
+    .rank-row-item:last-child { border-bottom: 0; }
+    .rank-list-row.rank-toggle {
+      cursor: pointer;
+      border-bottom: 0;
+      padding: 10px 6px;
+      border-radius: 8px;
+      transition: background 0.15s ease;
+    }
+    .rank-list-row.rank-toggle:hover { background: var(--surface-2); }
+    .rank-chevron {
+      width: 18px;
+      height: 18px;
+      color: var(--muted);
+      transition: transform 0.18s ease;
+      flex-shrink: 0;
+    }
+    .rank-row-item.open .rank-chevron {
+      transform: rotate(90deg);
+      color: var(--accent);
+    }
+    .rank-dropdown {
+      display: none;
+      margin: 2px 0 12px;
+      padding: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .rank-row-item.open .rank-dropdown { display: block; }
+    .rank-dropdown-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .rank-dropdown-scroll {
+      max-height: 320px;
+      overflow-y: auto;
+      background: var(--surface);
+    }
+    .rank-card-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .rank-card-link:hover { text-decoration: underline; }
     .empty-msg {
       color: var(--muted);
       font-size: 0.88rem;
@@ -2019,29 +2184,52 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <text x="${dL + 140}" y="${dH - 6}" font-size="12" fill="#475569">Custo Médio</text>
       </svg>`;
 
-      const listItems = list.map((d) => {
+      const ownedBySet = {};
+      (DATA.cards || []).forEach((c) => {
+        const sc = String(c.set_code || "").trim().toUpperCase();
+        if (!sc) return;
+        if (!ownedBySet[sc]) ownedBySet[sc] = [];
+        ownedBySet[sc].push(c);
+      });
+
+      const listItems = list.map((d, idx) => {
         const total = d.qtd_possuidas + d.qtd_faltantes;
         const semEstHtml = d.qtd_sem_estoque > 0 ? ` (<span style="color:var(--poke-red);font-weight:600;">${d.qtd_sem_estoque} s/ estoque</span>)` : "";
-        return `<div class="rank-list-row">
-          <div class="rank-set-col">
-            <span class="rank-badge ${d.rank <= 3 ? "top3" : ""}">#${d.rank}</span>
-            <div>
-              <div style="font-weight:600;color:var(--text);">${escHtml(d.edicao)}</div>
-              <div style="font-size:0.78rem;color:var(--muted);font-variant-numeric:tabular-nums;">${fmtInt(d.qtd_possuidas)}/${fmtInt(total)} cartas • faltam ${fmtInt(d.qtd_faltantes)}${semEstHtml}</div>
+        const faltantes = d.cartas_faltantes || [];
+        const possuidas = ownedBySet[String(d.set_code || "").trim().toUpperCase()] || [];
+        return `<div class="rank-row-item" data-rank-idx="${idx}">
+          <div class="rank-list-row rank-toggle" role="button" tabindex="0" aria-expanded="false">
+            <div class="rank-set-col">
+              <svg class="rank-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd"/></svg>
+              <span class="rank-badge ${d.rank <= 3 ? "top3" : ""}">#${d.rank}</span>
+              <div>
+                <div style="font-weight:600;color:var(--text);">${escHtml(d.edicao)}</div>
+                <div style="font-size:0.78rem;color:var(--muted);font-variant-numeric:tabular-nums;">${fmtInt(d.qtd_possuidas)}/${fmtInt(total)} cartas • faltam ${fmtInt(d.qtd_faltantes)}${semEstHtml}</div>
+              </div>
+            </div>
+            <div class="rank-progress-col">
+              <div class="rank-progress-meta">
+                <span style="color:var(--green);font-weight:600;">${fmtPct1(d.pct_completo)} completo</span>
+                <span style="color:var(--muted);">falta ${fmtPct1(d.pct_faltante)}</span>
+              </div>
+              <div class="rank-progress-track">
+                <div class="rank-progress-fill" style="width:${Math.min(100, Math.max(0, d.pct_completo))}%"></div>
+              </div>
+            </div>
+            <div class="rank-cost-col">
+              <div style="font-weight:700;color:var(--text);">${fmtBRL(d.custo_medio_completar)}</div>
+              <div style="font-size:0.78rem;color:var(--muted);">Mín: ${fmtBRL(d.custo_minimo_completar)} • ${fmtBRL(d.custo_medio_por_carta)}/un</div>
             </div>
           </div>
-          <div class="rank-progress-col">
-            <div class="rank-progress-meta">
-              <span style="color:var(--green);font-weight:600;">${fmtPct1(d.pct_completo)} completo</span>
-              <span style="color:var(--muted);">falta ${fmtPct1(d.pct_faltante)}</span>
+          <div class="rank-dropdown" id="rank-dd-${idx}">
+            <div class="rank-dropdown-toolbar">
+              <div class="tab-group" data-dd-tabs="${idx}">
+                <button class="btn active" data-dd-mode="faltantes" type="button">Faltantes (${fmtInt(faltantes.length)})</button>
+                <button class="btn" data-dd-mode="possuidas" type="button">Possuídas (${fmtInt(possuidas.length)})</button>
+              </div>
+              <input class="input-text" data-dd-search="${idx}" type="text" placeholder="Filtrar carta ou número..." style="max-width:260px;" />
             </div>
-            <div class="rank-progress-track">
-              <div class="rank-progress-fill" style="width:${Math.min(100, Math.max(0, d.pct_completo))}%"></div>
-            </div>
-          </div>
-          <div class="rank-cost-col">
-            <div style="font-weight:700;color:var(--text);">${fmtBRL(d.custo_medio_completar)}</div>
-            <div style="font-size:0.78rem;color:var(--muted);">Mín: ${fmtBRL(d.custo_minimo_completar)} • ${fmtBRL(d.custo_medio_por_carta)}/un</div>
+            <div class="table-wrap rank-dropdown-scroll" id="rank-dd-body-${idx}"></div>
           </div>
         </div>`;
       }).join("");
@@ -2097,6 +2285,98 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       `;
 
       bindSvgTooltips(container);
+
+      const renderDropdownBody = (idx, mode, query) => {
+        const d = list[idx];
+        const bodyEl = document.getElementById(`rank-dd-body-${idx}`);
+        if (!d || !bodyEl) return;
+        const q = (query || "").trim().toLowerCase();
+
+        if (mode === "possuidas") {
+          const rows = (ownedBySet[String(d.set_code || "").trim().toUpperCase()] || [])
+            .filter((c) => !q || String(c.nome || "").toLowerCase().includes(q) || String(c.numero || "").toLowerCase().includes(q));
+          if (!rows.length) {
+            bodyEl.innerHTML = `<div class="empty-msg">Nenhuma carta possuída encontrada.</div>`;
+            return;
+          }
+          bodyEl.innerHTML = `<table>
+            <thead><tr><th>Nº</th><th>Carta</th><th>Variante</th><th class="num">Qtd</th><th class="num">Unit. Médio</th><th class="num">Total Médio</th></tr></thead>
+            <tbody>${rows.map((c) => `<tr>
+              <td class="num">${escHtml(c.numero)}</td>
+              <td>${escHtml(c.nome)}</td>
+              <td>${escHtml(c.variante_liga)}</td>
+              <td class="num">${fmtInt(c.quantidade_possuida)}</td>
+              <td class="num">${fmtBRL(c.preco_unitario_medio)}</td>
+              <td class="num" style="font-weight:600;">${fmtBRL(c.valor_total_medio)}</td>
+            </tr>`).join("")}</tbody>
+          </table>`;
+          return;
+        }
+
+        const rows = (d.cartas_faltantes || [])
+          .filter((c) => !q || String(c.nome || "").toLowerCase().includes(q) || String(c.numero || "").toLowerCase().includes(q));
+        if (!rows.length) {
+          bodyEl.innerHTML = `<div class="empty-msg">Nenhuma carta faltante encontrada.</div>`;
+          return;
+        }
+        bodyEl.innerHTML = `<table>
+          <thead><tr><th>Nº</th><th>Carta</th><th>Variante</th><th class="num">Ofertas</th><th class="num">Mínimo</th><th class="num">Médio</th></tr></thead>
+          <tbody>${rows.map((c) => {
+            const nomeHtml = c.url
+              ? `<a class="rank-card-link" href="${escHtml(c.url)}" target="_blank" rel="noopener noreferrer">${escHtml(c.nome)}</a>`
+              : escHtml(c.nome);
+            const ofertasBadge = c.qtd_ofertas > 0
+              ? `<span class="badge badge-ok">${fmtInt(c.qtd_ofertas)}</span>`
+              : `<span class="badge badge-err">Sem Estoque</span>`;
+            return `<tr>
+              <td class="num">${escHtml(c.numero)}</td>
+              <td>${nomeHtml}</td>
+              <td>${escHtml(c.variante)}</td>
+              <td class="num">${ofertasBadge}</td>
+              <td class="num">${c.custo_minimo !== null ? fmtBRL(c.custo_minimo) : "-"}</td>
+              <td class="num" style="font-weight:600;">${c.custo_medio !== null ? fmtBRL(c.custo_medio) : "-"}</td>
+            </tr>`;
+          }).join("")}</tbody>
+        </table>`;
+      };
+
+      const ddState = {};
+      container.querySelectorAll(".rank-row-item").forEach((itemEl) => {
+        const idx = Number(itemEl.dataset.rankIdx);
+        ddState[idx] = { mode: "faltantes", query: "" };
+        const toggleBtn = itemEl.querySelector(".rank-toggle");
+        const toggle = () => {
+          const isOpen = itemEl.classList.toggle("open");
+          toggleBtn.setAttribute("aria-expanded", String(isOpen));
+          if (isOpen) {
+            renderDropdownBody(idx, ddState[idx].mode, ddState[idx].query);
+          }
+        };
+        toggleBtn.addEventListener("click", toggle);
+        toggleBtn.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggle();
+          }
+        });
+
+        itemEl.querySelectorAll(`[data-dd-tabs="${idx}"] button`).forEach((btn) => {
+          btn.addEventListener("click", () => {
+            itemEl.querySelectorAll(`[data-dd-tabs="${idx}"] button`).forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            ddState[idx].mode = btn.dataset.ddMode;
+            renderDropdownBody(idx, ddState[idx].mode, ddState[idx].query);
+          });
+        });
+
+        const searchEl = itemEl.querySelector(`[data-dd-search="${idx}"]`);
+        if (searchEl) {
+          searchEl.addEventListener("input", (e) => {
+            ddState[idx].query = e.target.value;
+            renderDropdownBody(idx, ddState[idx].mode, ddState[idx].query);
+          });
+        }
+      });
     }
 
     function initPageTabs() {
