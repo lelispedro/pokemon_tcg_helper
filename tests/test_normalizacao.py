@@ -13,6 +13,7 @@ from pokemon_tcg.normalizacao import (
     normalizar_variante_pkmn,
     parse_preco,
     resolve_liga_set_code,
+    resolve_liga_total_base,
     resolver_sigla_colecao,
 )
 from pokemon_tcg.precos.otimizador import resolver_edicoes_prioritarias
@@ -40,6 +41,17 @@ class TestNormalizacao(unittest.TestCase):
             resolver_sigla_colecao("pitch-black", "BLK", {"pitch-black": "PBL"}, para_liga=True),
             "PBL",
         )
+        mapa_30 = {"30th-anniversary-classic-collection": "30C-C"}
+        self.assertEqual(
+            resolver_sigla_colecao("30th-anniversary-classic-collection", "30C", mapa_30, para_liga=True),
+            "30C-C",
+        )
+        self.assertEqual(
+            resolver_sigla_colecao("30th-celebration", "30C", mapa_30, para_liga=True),
+            "30C",
+        )
+        self.assertEqual(resolve_liga_total_base("30C-C", "102"), "30")
+        self.assertEqual(resolve_liga_total_base("30C", "128"), "128")
 
     def test_otimizador_e_auditoria_casam_svi_e_sv1(self) -> None:
         self.assertEqual(

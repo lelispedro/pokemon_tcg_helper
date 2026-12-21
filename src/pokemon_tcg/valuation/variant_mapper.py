@@ -111,20 +111,27 @@ SET_TOTAL_BASE: dict[str, str] = {
     "POR": "088",
     "CRI": "086",
     "PBL": "084",
+    "30C": "128",
+    "30C-C": "30",
 }
 
 from pokemon_tcg.normalizacao import (
     LIGA_SET_CODE_OVERRIDE,
+    LIGA_TOTAL_BASE_OVERRIDE,
     resolve_liga_set_code,
+    resolve_liga_total_base,
 )
 
 
 def resolve_total_base(set_code: str, raw_total_base: str = "") -> str:
     """Retorna o `total_base` do snapshot se presente ou consulta o mapa oficial por edição."""
-    raw = (raw_total_base or "").strip()
-    if raw:
-        return raw
-    return SET_TOTAL_BASE.get((set_code or "").strip().upper(), "")
+    code = (set_code or "").strip().upper()
+    if code in LIGA_TOTAL_BASE_OVERRIDE:
+        return LIGA_TOTAL_BASE_OVERRIDE[code]
+    resolvido = resolve_liga_total_base(code, raw_total_base)
+    if resolvido:
+        return resolvido
+    return SET_TOTAL_BASE.get(code, "")
 
 
 def classify_price_tier(preco_unitario_medio: float | None, status_coleta: str = "OK") -> str:

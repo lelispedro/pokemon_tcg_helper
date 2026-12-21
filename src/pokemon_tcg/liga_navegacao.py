@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import re
+import time
 from typing import Any, Callable
 from urllib.parse import quote, urljoin
 
 from playwright.sync_api import Page, TimeoutError as PlaywrightTimeoutError
+
+from pokemon_tcg.normalizacao import resolve_liga_set_code, resolve_liga_total_base
 
 TIMEOUT_NAVEGACAO_MS = 30000
 TIMEOUT_ESTRUTURA_MS = 7000
@@ -140,10 +143,35 @@ def _navegar_com_protecao(
     pause_handler: PauseHandler,
     timeout_navegacao_ms: int,
     timeout_estrutura_ms: int,
+    max_tentativas_timeout: int = 3,
 ) -> str:
     """Navega para uma URL da LigaPokémon; retorna 'ok', 'manual' ou 'pular'."""
+    tentativas_timeout = 0
     while True:
-        page.goto(url, wait_until="domcontentloaded", timeout=timeout_navegacao_ms)
+        try:
+            page.goto(url, wait_until="domcontentloaded", timeout=timeout_navegacao_ms)
+            tentativas_timeout = 0
+        except PlaywrightTimeoutError:
+            tentativas_timeout += 1
+            if tentativas_timeout < max_tentativas_timeout:
+                print(
+                    f"   [AVISO] Timeout ao carregar {contexto_carta} "
+                    f"(tentativa {tentativas_timeout}/{max_tentativas_timeout}). Tentando novamente..."
+                )
+                time.sleep(2 * tentativas_timeout)
+                continue
+
+            tentativas_timeout = 0
+            acao = pause_handler(
+                page,
+                f"Timeout ao carregar a página ({timeout_navegacao_ms // 1000}s excedidos)",
+                contexto_carta,
+                page.url or url,
+            )
+            if acao in {"manual", "pular"}:
+                return acao
+            continue
+
         motivo = detectar_verificacao_humana(page, timeout_estrutura_ms=timeout_estrutura_ms)
         if motivo is None:
             return "ok"
@@ -162,11 +190,13 @@ def construir_url_direta_liga(
     total_pad3: bool = False,
 ) -> str:
     nome_norm = normalizar_nome_liga(nome)
-    total = total_base.zfill(3) if total_pad3 else total_base
-    termo_card = quote(f"{nome_norm} ({numero}/{total})", safe="")
+    sigla_liga = resolve_liga_set_code(sigla_edicao)
+    total_resolvido = resolve_liga_total_base(sigla_liga, total_base)
+    total = total_resolvido.zfill(3) if total_pad3 else total_resolvido
+    termo_card = quote(f"{nome_norm} ({numero}/{total})", safe="()")
     return (
         "https://www.ligapokemon.com.br/?view=cards/card"
-        f"&card={termo_card}&ed={quote(sigla_edicao)}&num={quote(numero)}"
+        f"&card={termo_card}&ed={quote(sigla_liga)}&num={quote(numero)}"
     )
 
 

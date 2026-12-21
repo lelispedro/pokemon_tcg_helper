@@ -51,6 +51,7 @@
     "https://www.pkmn.gg/series/mega-evolution/delta-reign"
   ],
   "mapa_siglas_override": {
-    "pitch-black": "PBL"
+    "pitch-black": "PBL",
+    "30th-anniversary-classic-collection": "30C-C"
   }
 }

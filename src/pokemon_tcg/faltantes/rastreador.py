@@ -45,7 +45,7 @@ from pokemon_tcg.liga_sprites import (
     carregar_cache_sprites as _carregar_cache_sprites_base,
     decodificar_preco_sprite_tokens as _decodificar_preco_sprite_tokens,
 )
-from pokemon_tcg.normalizacao import resolver_sigla_colecao
+from pokemon_tcg.normalizacao import resolve_liga_total_base, resolver_sigla_colecao
 
 # ==============================================================================
 # CONFIGURAÇÕES DO USUÁRIO — AJUSTE CONFORME NECESSÁRIO
@@ -413,7 +413,7 @@ def extrair_cartas_pkmn_gg(page: Page) -> tuple[str, str, list[CartaFaltante]]:
                     edicao_slug=set_slug.replace("-", "_"),
                     sigla_edicao=sigla_liga,
                     numero=item["numberDisplay"],
-                    total_base=item["totalDisplay"],
+                    total_base=resolve_liga_total_base(sigla_liga, item["totalDisplay"]),
                     nome=item["name"],
                     variante_necessaria=variante,
                     tem_versao_normal=bool(item["hasNormal"]),

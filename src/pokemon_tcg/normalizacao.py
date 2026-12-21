@@ -10,6 +10,11 @@ LIGA_SET_CODE_OVERRIDE: dict[str, str] = {
     "SVI": "SV1",
 }
 
+# Total base oficial na LigaPokémon quando difere do totalDisplay do pkmn.gg (ex.: 30C-C -> 30 em vez de 102)
+LIGA_TOTAL_BASE_OVERRIDE: dict[str, str] = {
+    "30C-C": "30",
+}
+
 # Mapeamento inverso para reconciliar siglas da LigaPokémon com o padrão pkmn.gg
 CANONICAL_SET_CODE_ALIAS: dict[str, str] = {
     liga: pkmn for pkmn, liga in LIGA_SET_CODE_OVERRIDE.items()
@@ -49,6 +54,17 @@ def resolve_liga_set_code(set_code: str) -> str:
     """Converte a sigla do pkmn.gg para a sigla oficial `ed=` da LigaPokémon (ex.: SVI -> SV1)."""
     code = (set_code or "").strip().upper()
     return LIGA_SET_CODE_OVERRIDE.get(code, code)
+
+
+def resolve_liga_total_base(set_code: str, raw_total_base: str = "") -> str:
+    """Retorna o `total_base` esperado pela LigaPokémon para a coleção."""
+    code = (set_code or "").strip().upper()
+    if code in LIGA_TOTAL_BASE_OVERRIDE:
+        return LIGA_TOTAL_BASE_OVERRIDE[code]
+    liga_code = resolve_liga_set_code(code)
+    if liga_code in LIGA_TOTAL_BASE_OVERRIDE:
+        return LIGA_TOTAL_BASE_OVERRIDE[liga_code]
+    return (raw_total_base or "").strip()
 
 
 def canonical_set_code(set_code: str) -> str:
