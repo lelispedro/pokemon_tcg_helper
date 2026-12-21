@@ -87,11 +87,13 @@ Variáveis disponíveis no `.env`:
    - `colecoes_snapshot`: lista de URLs usadas pelo comando `snapshot`.
    - `mapa_siglas_override`: mapa de siglas quando o código do `pkmn.gg` difere da LigaPokémon (ex.: `"pitch-black": "PBL"`).
 
-3. Para fluxos que usam navegador autenticado (`rastrear`, `carrinho`, `snapshot`, `raspar-pedido`, `valuation` sem `--mock`), inicie o Chrome com a porta CDP ativa:
+3. Para fluxos que usam navegador autenticado (`rastrear`, `carrinho`, `snapshot`, `raspar-pedido`, `valuation` sem `--mock`), inicialize o Chrome com a porta CDP ativa e ative a `.venv` no mesmo terminal com um único comando:
 
 ```powershell
-chrome.exe --remote-debugging-port=9222
+. .\iniciar.ps1
 ```
+
+> O script [iniciar.ps1](iniciar.ps1) lê a porta de `CDP_ENDPOINT` no `.env` (padrão `9222`), abre o Chrome com perfil dedicado (`%LocalAppData%\PokemonTCG_ChromeProfile`) caso ainda não esteja respondendo e ativa a `.venv` na sessão atual. Se preferir iniciar manualmente: `chrome.exe --remote-debugging-port=9222`.
 
 ---
 
