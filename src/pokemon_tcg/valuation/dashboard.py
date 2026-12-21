@@ -29,6 +29,7 @@ from pokemon_tcg.config import (
     VALUATION_ANALYTICS_DIR,
 )
 from pokemon_tcg.energia import prevenir_suspensao_windows, reforcar_anti_suspensao
+from pokemon_tcg.precos.ranking_edicoes import calcular_ranking_edicoes
 
 logging.basicConfig(
     level=logging.INFO,
@@ -309,6 +310,35 @@ def prepare_granular_dataframe(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def build_ranking_edicoes_payload() -> list[dict[str, Any]]:
+    """Calcula e serializa o ranking das edições para o payload do dashboard."""
+    try:
+        ranking = calcular_ranking_edicoes()
+    except Exception as exc:
+        logger.warning("Não foi possível calcular ranking das edições: %s", exc)
+        return []
+
+    return [
+        {
+            "rank": item.rank,
+            "edicao": item.edicao,
+            "set_code": item.set_code,
+            "qtd_possuidas": item.qtd_possuidas,
+            "qtd_faltantes": item.qtd_faltantes,
+            "qtd_com_estoque": item.qtd_com_estoque,
+            "qtd_sem_estoque": item.qtd_sem_estoque,
+            "pct_completo": item.pct_completo,
+            "pct_faltante": round(max(0.0, 100.0 - item.pct_completo), 1),
+            "custo_medio_completar": item.custo_medio_completar,
+            "custo_minimo_completar": item.custo_minimo_completar,
+            "custo_medio_por_carta": item.custo_medio_por_carta,
+            "valor_possuido_medio": item.valor_possuido_medio,
+            "snapshot_data": item.snapshot_data,
+        }
+        for item in ranking
+    ]
+
+
 def build_payload(
     df_granular: pd.DataFrame | None,
     df_consolidated: pd.DataFrame | None,
@@ -316,13 +346,14 @@ def build_payload(
 ) -> dict[str, Any]:
     """Prepara o payload JSON estruturado para embutir no HTML."""
     generated_at = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+    ranking_edicoes = build_ranking_edicoes_payload()
 
     has_granular = df_granular is not None and not df_granular.empty
     has_consolidated = df_consolidated is not None and not df_consolidated.empty
 
     if not has_granular and not has_consolidated:
         return {
-            "has_data": False,
+            "has_data": bool(ranking_edicoes),
             "generated_at": generated_at,
             "latest_date": None,
             "prev_date": None,
@@ -331,6 +362,7 @@ def build_payload(
             "timeline": [],
             "movers": {"gainers": [], "losers": []},
             "prev_snapshot_summary": None,
+            "ranking_edicoes": ranking_edicoes,
         }
 
     timeline: list[dict[str, Any]] = []
@@ -465,7 +497,7 @@ def build_payload(
                     )
 
     return {
-        "has_data": bool(cards or timeline),
+        "has_data": bool(cards or timeline or ranking_edicoes),
         "generated_at": generated_at,
         "latest_date": latest_date,
         "prev_date": prev_date,
@@ -474,6 +506,7 @@ def build_payload(
         "timeline": timeline,
         "movers": movers,
         "prev_snapshot_summary": prev_snapshot_summary,
+        "ranking_edicoes": ranking_edicoes,
     }
 
 
@@ -902,6 +935,116 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       gap: 10px;
     }
     .tab-group { display: flex; gap: 6px; }
+    .page-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .page-tab-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .page-tab-btn:hover { color: var(--text); border-color: #cbd5e1; }
+    .page-tab-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .kpi-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .kpi-label-row .kpi-label { margin-bottom: 0; }
+    .kpi-icon { width: 17px; height: 17px; flex-shrink: 0; }
+    .svg-chart-wrap { width: 100%; overflow-x: auto; }
+    .svg-chart-wrap svg { width: 100%; height: auto; display: block; }
+    .svg-tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.4;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+      z-index: 60;
+      display: none;
+      max-width: 260px;
+    }
+    .rank-list-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .rank-list-row:last-child { border-bottom: 0; }
+    .rank-set-col {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 220px;
+    }
+    .rank-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: #f1f5f9;
+      color: #475569;
+      flex-shrink: 0;
+    }
+    .rank-badge.top3 {
+      background: var(--green-bg);
+      color: #15803d;
+    }
+    .rank-progress-col {
+      flex: 1;
+      min-width: 190px;
+      max-width: 340px;
+    }
+    .rank-progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      margin-bottom: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .rank-progress-track {
+      width: 100%;
+      height: 9px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .rank-progress-fill {
+      height: 100%;
+      background: var(--green);
+      border-radius: 999px;
+    }
+    .rank-cost-col {
+      text-align: right;
+      min-width: 165px;
+      font-variant-numeric: tabular-nums;
+    }
     .empty-msg {
       color: var(--muted);
       font-size: 0.88rem;
@@ -939,6 +1082,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         </div>
       </div>
       <div class="header-meta">
+        <div class="page-tabs" id="page-tabs" role="tablist" aria-label="Páginas do Dashboard">
+          <button class="page-tab-btn active" data-page="valuation" type="button">Valuation da Coleção</button>
+          <button class="page-tab-btn" data-page="ranking" type="button">Ranking das Edições</button>
+        </div>
         <span class="badge badge-safe" title="Arquivos copiados para pasta temporária com retry antes da leitura">
           Leitura Segura: Cópia Isolada em Paralelo
         </span>
@@ -953,6 +1100,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       </p>
     </div>
 
+    <div id="page-valuation">
     <!-- KPIs -->
     <section class="kpi-grid">
       <div class="kpi-card">
@@ -1137,7 +1285,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         </div>
       </div>
     </section>
+    </div>
+
+    <div id="page-ranking" style="display:none;"></div>
   </div>
+
+  <div id="svg-tooltip" class="svg-tooltip"></div>
 
   <script id="dashboard-data" type="application/json">__DASHBOARD_DATA_JSON__</script>
   <script>
@@ -1744,6 +1897,232 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       renderTimelineChart();
       renderMovers();
       refreshAll();
+      initPageTabs();
+    }
+
+    const escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    const RANKING_ICONS = {
+      trophy: `<svg class="kpi-icon" style="color:var(--gold);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4m-5-9a5 5 0 0010 0V4H7v8zm-2-6H3a1 1 0 00-1 1v2a3 3 0 003 3h2m12-6h2a1 1 0 011 1v2a3 3 0 01-3 3h-2"/></svg>`,
+      wallet: `<svg class="kpi-icon" style="color:var(--accent);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm13 5h5"/></svg>`,
+      pie: `<svg class="kpi-icon" style="color:var(--green);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>`,
+      alert: `<svg class="kpi-icon" style="color:var(--poke-red);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18.5h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z"/></svg>`,
+    };
+
+    const fmtBRLShort = (v) => v >= 1000 ? `R$ ${(v / 1000).toFixed(1).replace(".", ",")}k` : fmtBRL(v);
+    const fmtPct1 = (v) => `${Number(v || 0).toFixed(1).replace(".", ",")}%`;
+
+    function bindSvgTooltips(root) {
+      const tt = document.getElementById("svg-tooltip");
+      if (!tt) return;
+      root.querySelectorAll("[data-tip]").forEach((el) => {
+        el.addEventListener("mousemove", (e) => {
+          tt.innerHTML = el.getAttribute("data-tip");
+          tt.style.display = "block";
+          const x = Math.min(window.innerWidth - tt.offsetWidth - 12, e.clientX + 14);
+          const y = Math.min(window.innerHeight - tt.offsetHeight - 12, e.clientY + 14);
+          tt.style.left = `${x}px`;
+          tt.style.top = `${y}px`;
+        });
+        el.addEventListener("mouseleave", () => {
+          tt.style.display = "none";
+        });
+      });
+    }
+
+    function renderRankingPage() {
+      const container = document.getElementById("page-ranking");
+      const list = DATA.ranking_edicoes || [];
+      if (list.length === 0) {
+        container.innerHTML = `<section class="card"><div class="empty-msg">Nenhum dado de ranking de edições disponível (verifique os CSVs em data/edicoes).</div></section>`;
+        return;
+      }
+
+      const totPossuidas = list.reduce((s, d) => s + Number(d.qtd_possuidas || 0), 0);
+      const totFaltantes = list.reduce((s, d) => s + Number(d.qtd_faltantes || 0), 0);
+      const totCartas = totPossuidas + totFaltantes;
+      const totPctComp = totCartas > 0 ? (totPossuidas / totCartas) * 100 : 0;
+      const totCustoMed = list.reduce((s, d) => s + Number(d.custo_medio_completar || 0), 0);
+      const totCustoMin = list.reduce((s, d) => s + Number(d.custo_minimo_completar || 0), 0);
+      const totSemEst = list.reduce((s, d) => s + Number(d.qtd_sem_estoque || 0), 0);
+      const semEstSets = list.filter((d) => d.qtd_sem_estoque > 0).map((d) => `${d.set_code} (${d.qtd_sem_estoque})`);
+      const top1 = list[0];
+
+      const rawMax = Math.max(...list.map((d) => Number(d.custo_medio_completar || 0)), 1000);
+      const maxCost = Math.ceil(rawMax / 5000) * 5000;
+      const yStep = Math.max(1000, Math.round(maxCost / 5));
+      const yTicks = [];
+      for (let v = 0; v <= maxCost; v += yStep) yTicks.push(v);
+
+      // Scatter / Bubble Chart (Matriz de Oportunidade)
+      const W = 640, H = 340, padL = 64, padR = 24, padT = 22, padB = 42;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const xScale = (pctFalta) => padL + (Math.min(100, Math.max(0, pctFalta)) / 100) * plotW;
+      const yScale = (cost) => padT + plotH - (Math.min(maxCost, Math.max(0, cost)) / maxCost) * plotH;
+      const qCost = Math.min(6000, maxCost * 0.4);
+
+      const scatterDots = list.map((d) => {
+        const cx = xScale(d.pct_faltante);
+        const cy = yScale(d.custo_medio_completar);
+        const r = Math.max(6, Math.min(20, Math.sqrt(d.qtd_faltantes || 1) * 1.15));
+        const fill = d.rank <= 3 ? "#16a34a" : (d.qtd_sem_estoque > 0 ? "#e11d48" : (d.custo_medio_completar <= 9000 ? "#0284c7" : "#6366f1"));
+        const tip = `<strong>#${d.rank} ${escHtml(d.edicao)}</strong><br>Falta: <b>${fmtPct1(d.pct_faltante)}</b> (${fmtInt(d.qtd_faltantes)} cartas)<br>Custo Médio: <b>${fmtBRL(d.custo_medio_completar)}</b><br>Custo Mínimo: ${fmtBRL(d.custo_minimo_completar)}`;
+        return `<g style="cursor:pointer;" data-tip="${escHtml(tip)}">
+          <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${fill}" fill-opacity="0.22" stroke="${fill}" stroke-width="2"/>
+          <text x="${cx.toFixed(1)}" y="${(cy + 4).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">${escHtml(d.set_code)}</text>
+        </g>`;
+      }).join("");
+
+      const scatterSvg = `<svg viewBox="0 0 ${W} ${H}">
+        <rect x="${padL}" y="${yScale(qCost)}" width="${xScale(35) - padL}" height="${yScale(0) - yScale(qCost)}" fill="#dcfce7" fill-opacity="0.35"/>
+        <text x="${padL + 8}" y="${yScale(qCost) + 16}" font-size="12" font-weight="600" fill="#15803d">Alvo Rápido (Falta &lt;35% e &lt;${fmtBRLShort(qCost)})</text>
+        <line x1="${xScale(35)}" y1="${padT}" x2="${xScale(35)}" y2="${padT + plotH}" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+        <line x1="${padL}" y1="${yScale(qCost)}" x2="${padL + plotW}" y2="${yScale(qCost)}" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+        ${yTicks.map((v) => `
+          <line x1="${padL}" y1="${yScale(v)}" x2="${padL + plotW}" y2="${yScale(v)}" stroke="#e2e8f0"/>
+          <text x="${padL - 8}" y="${yScale(v) + 4}" text-anchor="end" font-size="12" fill="#64748b">${fmtBRLShort(v)}</text>
+        `).join("")}
+        ${[0, 25, 50, 75, 100].map((v) => `
+          <text x="${xScale(v)}" y="${H - 18}" text-anchor="middle" font-size="12" fill="#64748b">${v}%</text>
+        `).join("")}
+        <text x="${padL + plotW / 2}" y="${H - 2}" text-anchor="middle" font-size="12" font-weight="600" fill="#475569">% Falta para Completar (tamanho da bolha = qtd. faltantes)</text>
+        ${scatterDots}
+      </svg>`;
+
+      // Dumbbell / Range Chart (Amplitude Mínimo vs Médio)
+      const dW = 600, dH = Math.max(300, list.length * 24 + 42), dL = 78, dR = 78, dT = 16, dB = 26;
+      const dPlotW = dW - dL - dR;
+      const rowH = (dH - dT - dB) / list.length;
+      const dx = (v) => dL + (Math.min(maxCost, Math.max(0, v)) / maxCost) * dPlotW;
+
+      const dumbbellRows = list.map((d, i) => {
+        const y = dT + i * rowH + rowH / 2;
+        const x1 = dx(d.custo_minimo_completar);
+        const x2 = dx(d.custo_medio_completar);
+        const spreadPct = d.custo_medio_completar > 0 ? ((d.custo_medio_completar - d.custo_minimo_completar) / d.custo_medio_completar) * 100 : 0;
+        const tip = `<strong>#${d.rank} ${escHtml(d.edicao)}</strong><br>Mínimo: <b>${fmtBRL(d.custo_minimo_completar)}</b><br>Médio: <b>${fmtBRL(d.custo_medio_completar)}</b><br>Economia potencial: ${fmtPct1(spreadPct)}`;
+        return `<g style="cursor:pointer;" data-tip="${escHtml(tip)}">
+          <line x1="${dL}" y1="${y}" x2="${dL + dPlotW}" y2="${y}" stroke="#f1f5f9" stroke-width="1"/>
+          <text x="${dL - 8}" y="${y + 4}" text-anchor="end" font-size="12" font-weight="600" fill="#0f172a">#${d.rank} ${escHtml(d.set_code)}</text>
+          <line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="${x1}" cy="${y}" r="4.5" fill="#16a34a"/>
+          <circle cx="${x2}" cy="${y}" r="4.5" fill="#0284c7"/>
+          <text x="${x2 + 8}" y="${y + 4}" font-size="12" fill="#475569">${fmtBRLShort(d.custo_medio_completar)}</text>
+        </g>`;
+      }).join("");
+
+      const dumbbellSvg = `<svg viewBox="0 0 ${dW} ${dH}">
+        ${dumbbellRows}
+        <circle cx="${dL + 10}" cy="${dH - 10}" r="4.5" fill="#16a34a"/>
+        <text x="${dL + 20}" y="${dH - 6}" font-size="12" fill="#475569">Custo Mínimo</text>
+        <circle cx="${dL + 130}" cy="${dH - 10}" r="4.5" fill="#0284c7"/>
+        <text x="${dL + 140}" y="${dH - 6}" font-size="12" fill="#475569">Custo Médio</text>
+      </svg>`;
+
+      const listItems = list.map((d) => {
+        const total = d.qtd_possuidas + d.qtd_faltantes;
+        const semEstHtml = d.qtd_sem_estoque > 0 ? ` (<span style="color:var(--poke-red);font-weight:600;">${d.qtd_sem_estoque} s/ estoque</span>)` : "";
+        return `<div class="rank-list-row">
+          <div class="rank-set-col">
+            <span class="rank-badge ${d.rank <= 3 ? "top3" : ""}">#${d.rank}</span>
+            <div>
+              <div style="font-weight:600;color:var(--text);">${escHtml(d.edicao)}</div>
+              <div style="font-size:0.78rem;color:var(--muted);font-variant-numeric:tabular-nums;">${fmtInt(d.qtd_possuidas)}/${fmtInt(total)} cartas • faltam ${fmtInt(d.qtd_faltantes)}${semEstHtml}</div>
+            </div>
+          </div>
+          <div class="rank-progress-col">
+            <div class="rank-progress-meta">
+              <span style="color:var(--green);font-weight:600;">${fmtPct1(d.pct_completo)} completo</span>
+              <span style="color:var(--muted);">falta ${fmtPct1(d.pct_faltante)}</span>
+            </div>
+            <div class="rank-progress-track">
+              <div class="rank-progress-fill" style="width:${Math.min(100, Math.max(0, d.pct_completo))}%"></div>
+            </div>
+          </div>
+          <div class="rank-cost-col">
+            <div style="font-weight:700;color:var(--text);">${fmtBRL(d.custo_medio_completar)}</div>
+            <div style="font-size:0.78rem;color:var(--muted);">Mín: ${fmtBRL(d.custo_minimo_completar)} • ${fmtBRL(d.custo_medio_por_carta)}/un</div>
+          </div>
+        </div>`;
+      }).join("");
+
+      container.innerHTML = `
+        <section class="kpi-grid">
+          <div class="kpi-card kpi-green">
+            <div class="kpi-label-row"><div class="kpi-label">#1 Mais Barata p/ Fechar</div>${RANKING_ICONS.trophy}</div>
+            <div class="kpi-value">${escHtml(top1.set_code)} • ${fmtBRL(top1.custo_medio_completar)}</div>
+            <div class="kpi-sub">Falta ${fmtPct1(top1.pct_faltante)} (${fmtInt(top1.qtd_faltantes)} cartas) • Mín ${fmtBRL(top1.custo_minimo_completar)}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label-row"><div class="kpi-label">Custo Total (${list.length} Edições)</div>${RANKING_ICONS.wallet}</div>
+            <div class="kpi-value">${fmtBRL(totCustoMed)}</div>
+            <div class="kpi-sub">No Mínimo: ${fmtBRL(totCustoMin)}</div>
+          </div>
+          <div class="kpi-card kpi-gold">
+            <div class="kpi-label-row"><div class="kpi-label">Progresso Global</div>${RANKING_ICONS.pie}</div>
+            <div class="kpi-value">${fmtPct1(totPctComp)}</div>
+            <div class="kpi-sub">Falta ${fmtPct1(100 - totPctComp)} (${fmtInt(totFaltantes)} de ${fmtInt(totCartas)})</div>
+          </div>
+          <div class="kpi-card kpi-red">
+            <div class="kpi-label-row"><div class="kpi-label">Gargalos de Estoque</div>${RANKING_ICONS.alert}</div>
+            <div class="kpi-value">${fmtInt(totSemEst)} cartas</div>
+            <div class="kpi-sub">${semEstSets.length ? `${escHtml(semEstSets.join(" e "))} sem oferta` : "Todas com estoque disponível"}</div>
+          </div>
+        </section>
+
+        <section class="grid-equal">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Matriz de Oportunidade: % Falta × Custo Médio</h2>
+              <span style="font-size:0.78rem;color:var(--muted);">Verde = Top 3 • Vermelho = c/ sem estoque</span>
+            </div>
+            <div class="svg-chart-wrap">${scatterSvg}</div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Amplitude de Preço: Mínimo vs. Médio (por Rank)</h2>
+              <span style="font-size:0.78rem;color:var(--muted);">Distância = margem de economia</span>
+            </div>
+            <div class="svg-chart-wrap">${dumbbellSvg}</div>
+          </div>
+        </section>
+
+        <section class="card card-full">
+          <div class="card-header">
+            <h2 class="card-title">Ranking Detalhado com Barras de Completude</h2>
+            <span style="font-size:0.78rem;color:var(--muted);">Ordenado pelo menor custo médio para completar</span>
+          </div>
+          <div>${listItems}</div>
+        </section>
+      `;
+
+      bindSvgTooltips(container);
+    }
+
+    function initPageTabs() {
+      let rankingRendered = false;
+      const pageVal = document.getElementById("page-valuation");
+      const pageRank = document.getElementById("page-ranking");
+      const buttons = document.querySelectorAll("#page-tabs .page-tab-btn");
+
+      const setPage = (page) => {
+        buttons.forEach((b) => b.classList.toggle("active", b.dataset.page === page));
+        if (page === "ranking") {
+          pageVal.style.display = "none";
+          pageRank.style.display = "block";
+          if (!rankingRendered) {
+            renderRankingPage();
+            rankingRendered = true;
+          }
+        } else {
+          pageRank.style.display = "none";
+          pageVal.style.display = "block";
+        }
+      };
+
+      buttons.forEach((btn) => {
+        btn.addEventListener("click", () => setPage(btn.dataset.page));
+      });
     }
 
     init();
