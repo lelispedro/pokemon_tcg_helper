@@ -40,6 +40,10 @@ COMANDOS: dict[str, tuple[str, str]] = {
         "pokemon_tcg.valuation.dashboard",
         "Gera dashboard HTML interativo a partir dos dados de valuation",
     ),
+    "ui": (
+        "pokemon_tcg.ui.server",
+        "Inicia a interface web local (FastAPI) em 127.0.0.1",
+    ),
 }
 
 

@@ -10,25 +10,32 @@ Suite em Python para automatizar o gerenciamento de coleção e compras de carta
 Pokemon/
 ├── .env.example                 # Modelo de variáveis de ambiente
 ├── .gitignore                   # Ignora dados locais, CSVs, planilhas, bancos, caches e .env
+├── iniciar.ps1                  # Sobe Chrome CDP e ativa .venv no terminal atual
+├── iniciar_ui.ps1               # Launcher 1-clique da interface web local (app mode)
+├── criar_atalho.ps1             # Cria atalho "Pokemon TCG Helper.lnk" na Área de Trabalho
 ├── pyproject.toml               # Metadados do pacote e dependências
 ├── requirements.txt             # Dependências para instalação com pip
 ├── config/
 │   └── colecoes.json            # URLs de coleções e overrides de siglas
 ├── docs/
 │   ├── REGRAS_COLECAO.md        # Regras de identificação de variantes/coleção
-│   └── REGRAS_PRECOS_BR.md      # Regras de coleta e filtro de preços (PT-BR, NM/SP)
+│   ├── REGRAS_PRECOS_BR.md      # Regras de coleta e filtro de preços (PT-BR, NM/SP)
+│   └── prototipo_ui.html        # Protótipo visual navegável da interface web
 ├── src/
 │   └── pokemon_tcg/
 │       ├── cli.py               # CLI unificada (`python -m pokemon_tcg <comando>`)
 │       ├── config.py            # Caminhos centralizados e leitura de .env/config
+│       ├── liga_navegacao.py    # Navegação LigaPokémon e hook de pausa manual
 │       ├── faltantes/           # Coleta de faltantes e ofertas (`rastreador.py`)
 │       ├── precos/              # Otimização MILP/heurística (`otimizador.py`) e ranking (`ranking_edicoes.py`)
 │       ├── carrinho/            # Montagem automática de carrinhos (`montador.py`)
 │       ├── auditoria/           # Snapshots, raspagem de pedidos e conciliação
-│       └── valuation/           # Histórico de preços (SQLite/Parquet) e dashboard HTML
+│       ├── valuation/           # Histórico (SQLite/Parquet), raridades (`rarity_lookup.py`) e dashboard HTML
+│       └── ui/                  # Servidor FastAPI local (`server.py`, `jobs.py`, `services.py`, `security.py`, `static/`)
 ├── tests/
 │   ├── test_otimizador.py       # Testes do otimizador e ranking de edições
-│   └── test_valuation.py        # Testes do módulo de valuation
+│   ├── test_valuation.py        # Testes do módulo de valuation e raridades
+│   └── test_ui_server.py        # Testes da API local, segurança e gerenciador de jobs
 └── data/                        # Gerado em execução (não versionado no Git)
 ```
 
@@ -262,9 +269,40 @@ python -m pokemon_tcg dashboard --watch-interval 30
 
 ---
 
+### 9. `ui` — Interface Web Local (FastAPI)
+Inicia o servidor web local restrito a `127.0.0.1` servindo as abas operacionais (Visão Geral, Rastreamento, Otimizador, Carrinhos, Auditoria e Valuation), streaming de logs via SSE, controle de pausa não-bloqueante (`[c / m / r / p / s]`), interrupção global de jobs e controle de Chrome CDP.
+
+| Parâmetro | Obrigatório | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `--host HOST` | Não | `127.0.0.1` | Endereço de bind (restrito a `127.0.0.1` / `localhost`). |
+| `--port PORT` | Não | `8000` | Porta HTTP local. |
+| `--no-browser` | Não | Desativado | Não abre o navegador automaticamente ao iniciar. |
+
+```powershell
+python -m pokemon_tcg ui
+python -m pokemon_tcg ui --port 8000 --no-browser
+```
+
+---
+
+## Interface Web (1-Clique)
+
+Para abrir o painel web local (`http://127.0.0.1:8000`) sem usar o terminal:
+
+```powershell
+.\iniciar_ui.ps1
+```
+
+Para criar o atalho **Pokemon TCG Helper** na Área de Trabalho:
+
+```powershell
+.\criar_atalho.ps1
+```
+
+---
+
 ## Testes
 
 ```powershell
-$env:PYTHONPATH="src"
-python -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m pytest -q
 ```

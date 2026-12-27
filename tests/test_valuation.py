@@ -124,6 +124,78 @@ class TestValuationModule(unittest.TestCase):
         self.assertEqual(res.status_coleta, "SEM_ESTOQUE")
         self.assertEqual(fetcher.calls, [("194", "Foil")])
 
+    def test_rarity_lookup_enriquece_snapshot_e_dataframe(self) -> None:
+        from unittest.mock import patch
+        import pandas as pd
+        from pokemon_tcg.valuation.rarity_lookup import (
+            enrich_granular_rarities,
+            extract_rarities_from_next_data,
+            save_rarity_cache,
+        )
+
+        html = (
+            '<script id="__NEXT_DATA__" type="application/json">'
+            '{"props":{"pageProps":{"setData":{"tcgPlayerSetCode":"PAL"},'
+            '"cardData":[{"number":"1","numberDisplay":"001","rarity":"Common"},'
+            '{"number":"194","numberDisplay":"194","rarity":"Illustration Rare"}]}}}'
+            "</script>"
+        )
+        extracted = extract_rarities_from_next_data(html, slug="paldea-evolved")
+        self.assertEqual(extracted["PAL|001"], "Common")
+        self.assertEqual(extracted["PAL|194"], "Illustration Rare")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cache_file = tmp_path / "raridades_cache.json"
+            save_rarity_cache(extracted, cache_file)
+
+            snap = tmp_path / "snapshot.csv"
+            snap.write_text(
+                "Edicao,Numero_Carta,Nome_Carta,Variante,Status_pkmn\n"
+                "Paldea Evolved (PAL),001,Hoppip,Normal,Obtida\n"
+                "Paldea Evolved (PAL),194,Heracross,Holofoil,Obtida\n",
+                encoding="utf-8",
+            )
+            with patch("pokemon_tcg.valuation.run_valuation.load_rarity_cache", return_value=extracted):
+                cards = load_collection_snapshot(snap)
+            by_num = {c.numero: c.raridade for c in cards}
+            self.assertEqual(by_num["001"], "Common")
+            self.assertEqual(by_num["194"], "Illustration Rare")
+
+            df = pd.DataFrame([
+                {"set_code": "PAL", "numero": "001", "raridade": "Desconhecida"},
+                {"set_code": "PAL", "numero": "194", "raridade": "Não Informado"},
+            ])
+            enriched, count = enrich_granular_rarities(df, cache=extracted)
+            self.assertEqual(count, 2)
+            self.assertEqual(list(enriched["raridade"]), ["Common", "Illustration Rare"])
+
+    def test_ranking_edicoes_nao_colapsa_numeros_repetidos(self) -> None:
+        from pokemon_tcg.precos.ranking_edicoes import calcular_ranking_edicoes
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            edicoes_dir = tmp_path / "edicoes"
+            analytics_dir = tmp_path / "analytics"
+            edicoes_dir.mkdir()
+            analytics_dir.mkdir()
+
+            (edicoes_dir / "liga_30c_c.csv").write_text(
+                "Edicao,Numero_Carta,Nome_Carta,Variante_Necessaria,Rank_Oferta,Loja,Preco_BRL,Idioma,Estado\n"
+                "30th Anniversary: Classic Collection (30C-C),11,Genesect-EX,Holofoil,1,Loja A,10.00,Português,NM\n"
+                "30th Anniversary: Classic Collection (30C-C),11,Metagross,Holofoil,1,Loja A,12.00,Português,NM\n"
+                "30th Anniversary: Classic Collection (30C-C),106,M Gardevoir-EX,Holofoil,1,Loja A,15.00,Português,NM\n"
+                "30th Anniversary: Classic Collection (30C-C),106,Palkia LV.X,Holofoil,1,Loja A,20.00,Português,NM\n"
+                "30th Anniversary: Classic Collection (30C-C),106,Shining Celebi,Holofoil,1,Loja A,25.00,Português,NM\n",
+                encoding="utf-8",
+            )
+            ranking = calcular_ranking_edicoes(
+                pasta_edicoes=edicoes_dir,
+                analytics_dir=analytics_dir,
+            )
+            self.assertEqual(len(ranking), 1)
+            self.assertEqual(ranking[0].qtd_faltantes, 5)
+
 
 if __name__ == "__main__":
     unittest.main()

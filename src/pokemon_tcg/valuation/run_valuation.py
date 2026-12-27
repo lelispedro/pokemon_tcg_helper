@@ -16,6 +16,7 @@ from typing import Any
 from pokemon_tcg.energia import prevenir_suspensao_windows, reforcar_anti_suspensao
 
 from .config import ValuationConfig
+from .rarity_lookup import load_rarity_cache, lookup_rarity
 from .scraper_valuation import (
     LigaSummaryFetcher,
     MockLigaSummaryFetcher,
@@ -139,11 +140,13 @@ def load_collection_snapshot(snapshot_path: Path) -> list[CollectionCard]:
     for row in raw_rows:
         set_code, _ = _extract_set_info(row)
         numero = str(row.get("card_number", row.get("numero", row.get("Numero_Carta", "")))).strip()
+        nome_k = str(row.get("name", row.get("nome", row.get("Nome_Carta", "")))).strip().lower()
         variante_pkmn = str(row.get("variant", row.get("variante_pkmn", row.get("Variante", "normal")))).strip()
         if set_code and numero:
-            variants_per_card.setdefault((set_code, numero), set()).add(variante_pkmn.lower())
+            variants_per_card.setdefault((set_code, numero, nome_k), set()).add(variante_pkmn.lower())
 
     dedup: dict[tuple[str, str, str], CollectionCard] = {}
+    rarity_cache = load_rarity_cache()
 
     for row in raw_rows:
         owned = _parse_owned(row)
@@ -155,16 +158,18 @@ def load_collection_snapshot(snapshot_path: Path) -> list[CollectionCard]:
         raw_total = str(row.get("total_base", "")).strip()
         total_base = resolve_total_base(set_code, raw_total)
         nome = str(row.get("name", row.get("nome", row.get("Nome_Carta", "")))).strip()
-        raridade = str(row.get("rarity", row.get("raridade", row.get("Raridade", "Desconhecida")))).strip()
+        raridade = str(row.get("rarity", row.get("raridade", row.get("Raridade", "")))).strip()
+        if not raridade or raridade.lower() in {"desconhecida", "não informado", "nao informado"}:
+            raridade = lookup_rarity(set_code, numero, rarity_cache) or "Desconhecida"
         variante_pkmn = str(row.get("variant", row.get("variante_pkmn", row.get("Variante", "normal")))).strip()
 
         is_single = (
-            len(variants_per_card.get((set_code, numero), set())) == 1
+            len(variants_per_card.get((set_code, numero, nome.lower()), set())) == 1
             or raridade.lower() in _SINGLE_VARIANT_RARITIES
         )
 
         mapping = map_variant(variante_pkmn)
-        dedup_key = (set_code, numero, mapping.variante_liga.lower())
+        dedup_key = (set_code, numero, nome.lower(), mapping.variante_liga.lower())
 
         if dedup_key in dedup:
             dedup[dedup_key].quantidade_possuida += owned

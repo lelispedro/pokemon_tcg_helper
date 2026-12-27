@@ -31,6 +31,7 @@ from pokemon_tcg.config import (
     VALUATION_ANALYTICS_DIR,
 )
 from pokemon_tcg.energia import prevenir_suspensao_windows, reforcar_anti_suspensao
+from pokemon_tcg.valuation.rarity_lookup import enrich_granular_rarities
 from pokemon_tcg.normalizacao import (
     canonical_set_code,
     extrair_set_code,
@@ -279,6 +280,8 @@ def prepare_granular_dataframe(df: pd.DataFrame) -> pd.DataFrame:
         df[col] = df[col].fillna(default_val).astype(str).str.strip()
         df.loc[df[col] == "", col] = default_val
 
+    df, _ = enrich_granular_rarities(df)
+
     num_cols = [
         "quantidade_possuida",
         "preco_unitario_medio",
@@ -331,7 +334,7 @@ def _carregar_cartas_faltantes_por_edicao() -> dict[str, list[dict[str, Any]]]:
         return {}
 
     _, possuidas_keys, _ = carregar_ultimo_snapshot(DEFAULT_ANALYTICS_DIR)
-    agregado: dict[tuple[str, str, str], dict[str, Any]] = {}
+    agregado: dict[tuple[str, str, str, str], dict[str, Any]] = {}
 
     for caminho in sorted(EDICOES_DIR.glob("*.csv")):
         if not caminho.is_file():
@@ -348,6 +351,8 @@ def _carregar_cartas_faltantes_por_edicao() -> dict[str, list[dict[str, Any]]]:
             for row in leitor:
                 edicao = (row.get(col.get("edicao", ""), "") or "").strip()
                 numero = (row.get(col.get("numero", ""), "") or "").strip()
+                nome_raw = (row.get(col.get("nome", ""), "") or "").strip()
+                nome_norm = " ".join(nome_raw.lower().split())
                 variante = (row.get(col.get("variante", ""), "") or "").strip() or "Normal"
                 if not edicao and not numero:
                     continue
@@ -355,15 +360,15 @@ def _carregar_cartas_faltantes_por_edicao() -> dict[str, list[dict[str, Any]]]:
                 set_code = canonical_set_code(extrair_set_code(edicao))
                 num_norm = normalizar_numero_carta(numero)
                 var_norm = normalizar_variante_liga(variante)
-                if (set_code, num_norm, var_norm) in possuidas_keys:
+                if (set_code, num_norm, nome_norm, var_norm) in possuidas_keys:
                     continue
 
-                chave = (edicao, num_norm, var_norm)
+                chave = (edicao, num_norm, nome_norm, var_norm)
                 entry = agregado.setdefault(
                     chave,
                     {
                         "numero": num_norm,
-                        "nome": (row.get(col.get("nome", ""), "") or "").strip() or f"Carta #{num_norm}",
+                        "nome": nome_raw or f"Carta #{num_norm}",
                         "variante": var_norm,
                         "precos": [],
                         "url": "",
@@ -390,7 +395,7 @@ def _carregar_cartas_faltantes_por_edicao() -> dict[str, list[dict[str, Any]]]:
                 entry["precos"].append(preco_brl)
 
     por_edicao: dict[str, list[dict[str, Any]]] = {}
-    for (edicao, _num, _var), entry in agregado.items():
+    for (edicao, _num, _nome, _var), entry in agregado.items():
         precos = entry["precos"]
         custo_med = round(sum(precos) / len(precos), 2) if precos else None
         custo_min = round(min(precos), 2) if precos else None

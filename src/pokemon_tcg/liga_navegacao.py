@@ -21,6 +21,15 @@ SELETORES_ESTRUTURA_LIGA = (
 )
 
 PauseHandler = Callable[[Page, str, str, str], str]
+_ACTIVE_PAUSE_HANDLER: PauseHandler | None = None
+
+
+def set_pause_handler(handler: PauseHandler | None) -> PauseHandler | None:
+    """Define um handler global de pausa (ex.: UI web) e retorna o anterior."""
+    global _ACTIVE_PAUSE_HANDLER
+    prev = _ACTIVE_PAUSE_HANDLER
+    _ACTIVE_PAUSE_HANDLER = handler
+    return prev
 
 
 class UserAbortException(Exception):
@@ -98,6 +107,9 @@ def aguardar_resolucao_humana_terminal(
     url: str,
 ) -> str:
     """Pausa o script para intervenção manual no navegador (sem timeout)."""
+    if _ACTIVE_PAUSE_HANDLER is not None:
+        return _ACTIVE_PAUSE_HANDLER(page, motivo, contexto_carta, url)
+
     print("\a", end="", flush=True)
     print(f"\n{motivo}")
     print("=" * 78)
@@ -226,7 +238,7 @@ def resolver_pagina_carta_liga(
     timeout_estrutura_ms: int = TIMEOUT_ESTRUTURA_MS,
 ) -> str | None:
     """Abre a página exata da carta na LigaPokémon ou pausa para resolução manual."""
-    handler = pause_handler or aguardar_resolucao_humana_terminal
+    handler = pause_handler or _ACTIVE_PAUSE_HANDLER or aguardar_resolucao_humana_terminal
 
     url_direta = construir_url_direta_liga(nome, numero, total_base, sigla_edicao)
     status = _navegar_com_protecao(

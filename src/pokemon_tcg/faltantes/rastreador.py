@@ -605,18 +605,19 @@ def coletar_ofertas_liga(
     return linhas
 
 
-def carregar_cartas_ja_processadas(csv_path: Path) -> set[tuple[str, str, str]]:
-    """Lê (Edicao, Numero_Carta, Variante_Necessaria) já salvos no CSV para permitir retomada."""
+def carregar_cartas_ja_processadas(csv_path: Path) -> set[tuple[str, str, str, str]]:
+    """Lê (Edicao, Numero_Carta, Nome_Carta, Variante_Necessaria) já salvos no CSV para permitir retomada."""
     if not csv_path.exists() or csv_path.stat().st_size == 0:
         return set()
-    processadas: set[tuple[str, str, str]] = set()
+    processadas: set[tuple[str, str, str, str]] = set()
     with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
             edicao = (row.get("Edicao") or "").strip()
             num = (row.get("Numero_Carta") or "").strip()
+            nome = " ".join((row.get("Nome_Carta") or "").strip().lower().split())
             var = (row.get("Variante_Necessaria") or "").strip()
             if edicao and num and var:
-                processadas.add((edicao, num, var))
+                processadas.add((edicao, num, nome, var))
     return processadas
 
 
@@ -679,10 +680,11 @@ def _processar_colecao(
         print(f"Retomando coleta: {len(ja_processadas)} carta(s) já presentes em {csv_path}.")
 
     total = len(cartas)
-    ultima_chave_pagina: tuple[str, str] | None = None
+    ultima_chave_pagina: tuple[str, str, str] | None = None
     ultima_url_resolvida: str | None = None
     for idx, carta in enumerate(cartas, start=1):
-        chave = (carta.edicao, carta.numero, carta.variante_necessaria)
+        nome_norm = " ".join(carta.nome.strip().lower().split())
+        chave = (carta.edicao, carta.numero, nome_norm, carta.variante_necessaria)
         if chave in ja_processadas:
             print(
                 f"[{idx}/{total}] Pulando {carta.nome} #{carta.numero} "
@@ -693,7 +695,7 @@ def _processar_colecao(
         contexto_msg = (
             f"[{idx}/{total}] {carta.nome} #{carta.numero} ({carta.variante_necessaria})"
         )
-        chave_pagina = (carta.sigla_edicao, carta.numero)
+        chave_pagina = (carta.sigla_edicao, carta.numero, nome_norm)
         if ultima_chave_pagina == chave_pagina and ultima_url_resolvida:
             url_resolvida = ultima_url_resolvida
             print(
@@ -717,7 +719,13 @@ def _processar_colecao(
         ja_processadas.add(chave)
 
         proxima_mesma_carta = (
-            idx < total and (cartas[idx].sigla_edicao, cartas[idx].numero) == chave_pagina
+            idx < total
+            and (
+                cartas[idx].sigla_edicao,
+                cartas[idx].numero,
+                " ".join(cartas[idx].nome.strip().lower().split()),
+            )
+            == chave_pagina
         )
         if idx < total and not proxima_mesma_carta:
             time.sleep(random.uniform(DELAY_MIN_SEG, DELAY_MAX_SEG))

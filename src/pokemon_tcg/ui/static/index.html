@@ -1,0 +1,2913 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pokémon TCG Helper</title>
+  <style>
+    :root {
+      --bg-app: #f8fafc;
+      --bg-panel: #ffffff;
+      --bg-card: #ffffff;
+      --bg-card-hover: #f1f5f9;
+      --bg-input: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent: #059669;
+      --accent-hover: #047857;
+      --accent-soft: rgba(5, 150, 105, 0.12);
+      --info: #0284c7;
+      --info-soft: rgba(2, 132, 199, 0.11);
+      --warning: #d97706;
+      --warning-soft: rgba(217, 119, 6, 0.12);
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.11);
+      --purple: #7c3aed;
+      --purple-soft: rgba(124, 58, 237, 0.11);
+      --radius: 10px;
+      --radius-sm: 6px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-app);
+      color: var(--text-primary);
+      line-height: 1.5;
+      font-size: 14px;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); }
+
+    /* Sidebar */
+    .sidebar {
+      width: 268px;
+      min-width: 268px;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      z-index: 20;
+    }
+
+    .brand {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #059669, #0284c7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      color: #ffffff;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .brand-sub a {
+      color: var(--text-muted);
+      text-decoration: none;
+    }
+    .brand-sub a:hover {
+      text-decoration: underline;
+      color: var(--accent);
+    }
+
+    .nav-list {
+      padding: 14px 12px;
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      padding: 8px 10px 4px;
+      font-weight: 600;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      cursor: pointer;
+      border: 1px solid transparent;
+      background: transparent;
+      width: 100%;
+      text-align: left;
+      font-size: 13.5px;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+
+    .nav-item:hover {
+      background: var(--bg-card);
+      color: var(--text-primary);
+    }
+
+    .nav-item.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: rgba(16, 185, 129, 0.28);
+      font-weight: 600;
+    }
+
+    .nav-badge {
+      margin-left: auto;
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .sidebar-status {
+      padding: 14px 16px;
+      border-top: 1px solid var(--border);
+      background: #f1f5f9;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    .status-row span:first-child { color: var(--text-muted); }
+    .status-row strong { color: var(--text-primary); font-weight: 600; }
+
+    .dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .dot-green { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .dot-amber { background: var(--warning); }
+
+    /* Main Shell */
+    .main-shell {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100vh;
+    }
+
+    .topbar {
+      height: 60px;
+      min-height: 60px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .page-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .page-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      border-left: 1px solid var(--border);
+      padding-left: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) { background: var(--bg-card-hover); border-color: #94a3b8; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+    .btn-info {
+      background: var(--info-soft);
+      border-color: rgba(2, 132, 199, 0.35);
+      color: var(--info);
+    }
+    .btn-info:hover:not(:disabled) { background: rgba(2, 132, 199, 0.2); }
+
+    .btn-warning {
+      background: var(--warning-soft);
+      border-color: rgba(217, 119, 6, 0.38);
+      color: #b45309;
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      border-color: rgba(220, 38, 38, 0.35);
+      color: var(--danger);
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(220, 38, 38, 0.18);
+      border-color: rgba(220, 38, 38, 0.55);
+    }
+
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    /* Content Area */
+    .content-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 22px 24px 32px;
+    }
+
+    .tab-view { display: none; animation: fadeIn 0.18s ease; }
+    .tab-view.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Grid & Cards */
+    .grid { display: grid; gap: 16px; }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+    @media (max-width: 1200px) {
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 960px) {
+      .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 860px) {
+      body {
+        height: auto;
+        min-height: 100vh;
+        overflow-y: auto;
+        flex-direction: column;
+      }
+      .sidebar {
+        width: 100%;
+        min-width: 100%;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .main-shell {
+        height: auto;
+        min-height: 0;
+      }
+      .content-area {
+        overflow-y: visible;
+        padding: 16px;
+      }
+      .topbar {
+        height: auto;
+        min-height: 56px;
+        padding: 10px 16px;
+        flex-wrap: wrap;
+      }
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .grid-5, .grid-4 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 700;
+      margin: 8px 0 4px;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .badge-green { background: var(--accent-soft); color: var(--accent); border-color: rgba(16,185,129,0.28); }
+    .badge-amber { background: var(--warning-soft); color: var(--warning); border-color: rgba(245,158,11,0.28); }
+    .badge-red { background: var(--danger-soft); color: var(--danger); border-color: rgba(239,68,68,0.28); }
+    .badge-blue { background: var(--info-soft); color: var(--info); border-color: rgba(56,189,248,0.28); }
+    .badge-purple { background: var(--purple-soft); color: var(--purple); border-color: rgba(167,139,250,0.28); }
+    .badge-neutral { background: rgba(148,163,184,0.12); color: var(--text-secondary); border-color: var(--border); }
+
+    /* Alerts */
+    .alert {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      border: 1px solid;
+    }
+    .alert-warning {
+      background: #fffbeb;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+    .alert-info {
+      background: #f0f9ff;
+      border-color: #bae6fd;
+      color: #075985;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-primary);
+      vertical-align: middle;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(15, 23, 42, 0.025); }
+
+    /* Progress Bar */
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      background: var(--bg-input);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #10b981, #38bdf8);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    /* Form Controls */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    .field label {
+      display: block;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+
+    .input, select {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .input:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    /* Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 38px;
+      height: 20px;
+      cursor: pointer;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      transition: 0.2s;
+    }
+    .slider:before {
+      content: "";
+      position: absolute;
+      height: 14px;
+      width: 14px;
+      left: 2px;
+      top: 2px;
+      background: var(--text-secondary);
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    .switch input:checked + .slider {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+    .switch input:checked + .slider:before {
+      transform: translateX(18px);
+      background: var(--accent);
+    }
+
+    /* Segmented / Sub-tabs */
+    .subtabs {
+      display: inline-flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .subtab {
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: transparent;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .subtab.active {
+      background: var(--bg-card-hover);
+      color: var(--text-primary);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+
+    /* Scenario Cards */
+    .scenario-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .scenario-card:hover { border-color: var(--border-strong); background: var(--bg-card-hover); }
+    .scenario-card.selected {
+      border-color: var(--accent);
+      background: rgba(16, 185, 129, 0.08);
+      box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.25);
+    }
+
+    /* Live Log Box */
+    .log-box {
+      background: #0f172a;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #e2e8f0;
+      max-height: 155px;
+      overflow-y: auto;
+      line-height: 1.55;
+    }
+    .log-ok { color: #34d399; }
+    .log-warn { color: #fbbf24; }
+    .log-err { color: #f87171; }
+    .log-dim { color: #94a3b8; }
+
+    /* Collapsible Bottom Console */
+    .console-drawer {
+      background: #0f172a;
+      border-top: 1px solid var(--border);
+      transition: height 0.2s ease;
+      display: flex;
+      flex-direction: column;
+    }
+    .console-header {
+      height: 36px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .console-body {
+      height: 150px;
+      overflow-y: auto;
+      padding: 10px 18px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #e2e8f0;
+      line-height: 1.55;
+    }
+    .console-drawer.collapsed .console-body { display: none; }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      top: 72px;
+      right: 24px;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-left: 3px solid var(--accent);
+      color: var(--text-primary);
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow);
+      font-size: 12.5px;
+      min-width: 260px;
+      max-width: 360px;
+      pointer-events: auto;
+      animation: slideIn 0.2s ease;
+    }
+    .toast.warn { border-left-color: var(--warning); }
+    .toast.info { border-left-color: var(--info); }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(16px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius);
+      padding: 18px;
+      text-align: center;
+      background: var(--bg-input);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .dropzone:hover { border-color: var(--info); background: rgba(56, 189, 248, 0.05); }
+
+    /* Chart Tooltip */
+    .chart-wrap { position: relative; width: 100%; overflow-x: auto; }
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      box-shadow: var(--shadow);
+      display: none;
+      z-index: 15;
+      white-space: nowrap;
+    }
+
+    /* Priority Chips & Pending Row Highlight */
+    .chip-group { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .chip:hover { border-color: var(--purple); color: var(--text-primary); }
+    .chip.active {
+      background: var(--purple-soft);
+      border-color: rgba(167, 139, 250, 0.45);
+      color: var(--purple);
+    }
+    tr.row-pending { background: rgba(245, 158, 11, 0.05); }
+    tr.row-pending:hover { background: rgba(245, 158, 11, 0.09); }
+
+    /* Confirmation Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      max-width: 460px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      animation: fadeIn 0.15s ease;
+    }
+
+    /* Helpers */
+    .mt-12 { margin-top: 12px; }
+    .mt-16 { margin-top: 16px; }
+    .mb-12 { margin-bottom: 12px; }
+    .flex { display: flex; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-8 { gap: 8px; }
+    .gap-12 { gap: 12px; }
+    .text-muted { color: var(--text-muted); }
+    .text-secondary { color: var(--text-secondary); }
+    .text-green { color: var(--accent); }
+    .text-amber { color: var(--warning); }
+    .text-red { color: var(--danger); }
+    .text-info { color: var(--info); }
+    .spinner {
+      width: 13px; height: 13px;
+      border: 2px solid rgba(15, 23, 42, 0.22);
+      border-top-color: currentColor;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    .action-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+    }
+    .action-input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .action-input-row .input {
+      flex: 1;
+      min-width: 210px;
+      background: #ffffff;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">PT</div>
+      <div>
+        <div class="brand-title">Pokémon TCG Helper</div>
+        <div class="brand-sub"><a href="https://github.com/lelispedro/pokemon_tcg_helper" target="_blank" rel="noopener noreferrer">pokemon_tcg_helper ↗</a></div>
+      </div>
+    </div>
+
+    <nav class="nav-list">
+      <div class="nav-label">Fluxo Principal</div>
+      <button class="nav-item active" data-tab="home">
+        <span>🏠</span> Visão Geral
+      </button>
+      <button class="nav-item" data-tab="rastreamento">
+        <span>🔎</span> Rastreamento &amp; Edições
+        <span class="nav-badge tabular" id="side-badge-faltantes">142</span>
+      </button>
+      <button class="nav-item" data-tab="otimizador">
+        <span>🧮</span> Otimizador de Carrinho
+      </button>
+      <button class="nav-item" data-tab="carrinhos">
+        <span>🛒</span> Carrinhos
+        <span class="nav-badge tabular" id="side-badge-manual">2</span>
+      </button>
+      <button class="nav-item" data-tab="auditoria">
+        <span>🧾</span> Auditoria
+        <span class="nav-badge tabular" id="side-badge-auditoria">3</span>
+      </button>
+      <button class="nav-item" data-tab="valuation">
+        <span>💎</span> Valuation &amp; Histórico
+      </button>
+    </nav>
+
+    <div class="sidebar-status">
+      <div class="status-row">
+        <span><span class="dot dot-green"></span>Última coleta</span>
+        <strong id="side-last-sync">Hoje, 12:42</strong>
+      </div>
+      <div class="status-row">
+        <span>Cartas faltantes</span>
+        <strong class="tabular" id="side-missing">142 cartas</strong>
+      </div>
+      <div class="status-row">
+        <span>Valor estimado</span>
+        <strong class="tabular text-green" id="side-valuation">R$ 18.420,50</strong>
+      </div>
+      <div class="status-row">
+        <span>Cache SQLite</span>
+        <strong id="side-cache-status" class="text-info">TTL 18h40m</strong>
+      </div>
+      <div class="status-row">
+        <span>Chrome CDP</span>
+        <strong id="side-cdp-status" class="text-muted">Verificando...</strong>
+      </div>
+      <button type="button" class="btn btn-sm btn-warning" id="btn-start-cdp" style="display:none; width:100%; justify-content:center;" onclick="startChromeCdp()">
+        🌐 Iniciar Chrome CDP
+      </button>
+      <div class="flex gap-8" style="width:100%;">
+        <button type="button" class="btn btn-sm" id="btn-restart-server" style="flex:1; justify-content:center; color:var(--text-secondary);" onclick="restartServer()">
+          ↻ Reiniciar
+        </button>
+        <button type="button" class="btn btn-sm" id="btn-shutdown-server" style="flex:1; justify-content:center; color:var(--text-secondary);" onclick="shutdownServer()">
+          ⏻ Encerrar
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Shell -->
+  <div class="main-shell">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title" id="topbar-title">Visão Geral</h1>
+        <span class="page-subtitle" id="topbar-sub">Resumo operacional dos 5 domínios do pipeline</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-sm btn-danger" id="btn-abort-job" style="display:none;" onclick="abortActiveJob()">⏹ Interromper</button>
+        <button class="btn btn-sm" onclick="toggleConsole()">⌘ Console</button>
+      </div>
+    </header>
+
+    <!-- Content Area -->
+    <main class="content-area">
+
+      <!-- TELA 1: HOME -->
+      <section class="tab-view active" id="tab-home">
+        <div class="grid grid-4">
+          <div class="card">
+            <div class="kpi-label">Total de Faltantes <span class="badge badge-amber">pkmn.gg</span></div>
+            <div class="kpi-value tabular" id="home-total-faltantes">142</div>
+            <div class="kpi-meta" id="home-faltantes-meta">Em 12 edições ativas • R$ 1.845 est.</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Edições Prioritárias <span class="badge badge-purple">priority_sets</span></div>
+            <div class="kpi-value tabular" id="home-priority-count">4</div>
+            <div class="kpi-meta" id="home-priority-names">PRE, SSP, TWM, JTG</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Valor Patrimonial <span class="badge badge-green">SQLite</span></div>
+            <div class="kpi-value tabular text-green" id="home-valuation">R$ 18.420,50</div>
+            <div class="kpi-meta">+6,4% nos últimos 30 dias</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Pedidos em Conferência <span class="badge badge-blue">--loja</span></div>
+            <div class="kpi-value tabular" id="home-auditoria-count">3</div>
+            <div class="kpi-meta" id="home-auditoria-meta">2 lojas com ação manual na fila</div>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Atalhos do Pipeline</div>
+              <div class="card-sub">Substitui os menus do iniciar.ps1 e comandos do src/pokemon_tcg/cli.py</div>
+            </div>
+            <span class="badge badge-green">API Local (127.0.0.1)</span>
+          </div>
+          <div class="grid grid-5">
+            <div class="scenario-card" onclick="switchTab('rastreamento')">
+              <div class="badge badge-amber mb-12">1. Faltantes</div>
+              <div style="font-weight:700; margin-bottom:4px;">Rastrear Preços</div>
+              <div class="text-muted" style="font-size:12px;">Coletar faltantes do pkmn.gg na LigaPokémon.</div>
+              <div class="mono text-secondary mt-12" style="font-size:11px;">faltantes/rastreador.py</div>
+            </div>
+            <div class="scenario-card" onclick="switchTab('otimizador')">
+              <div class="badge badge-blue mb-12">2. Compras</div>
+              <div style="font-weight:700; margin-bottom:4px;">Otimizar Carrinho</div>
+              <div class="text-muted" style="font-size:12px;">Comparar cenários de 1 a 5 lojas com teto e orçamento.</div>
+              <div class="mono text-secondary mt-12" style="font-size:11px;">precos/otimizador.py</div>
+            </div>
+            <div class="scenario-card" onclick="switchTab('carrinhos')">
+              <div class="badge badge-purple mb-12">3. Automação</div>
+              <div style="font-weight:700; margin-bottom:4px;">Montar Carrinhos</div>
+              <div class="text-muted" style="font-size:12px;">Enviar lotes à LigaPokémon e tratar fila manual.</div>
+              <div class="mono text-secondary mt-12" style="font-size:11px;">carrinho/montador.py</div>
+            </div>
+            <div class="scenario-card" onclick="switchTab('auditoria')">
+              <div class="badge badge-neutral mb-12">4. Auditoria</div>
+              <div style="font-weight:700; margin-bottom:4px;">Conferir Entregas</div>
+              <div class="text-muted" style="font-size:12px;">Comparar snapshot pkmn.gg pré/pós-entrega.</div>
+              <div class="mono text-secondary mt-12" style="font-size:11px;">auditoria/comparar.py</div>
+            </div>
+            <div class="scenario-card" onclick="switchTab('valuation')">
+              <div class="badge badge-green mb-12">5. Patrimônio</div>
+              <div style="font-weight:700; margin-bottom:4px;">Painel Valuation</div>
+              <div class="text-muted" style="font-size:12px;">Série histórica, cache SQLite e filtros de coleção.</div>
+              <div class="mono text-secondary mt-12" style="font-size:11px;">valuation/dashboard.py</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-2 mt-16">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Pendências que Exigem Atenção</div>
+                <div class="card-sub">Itens consolidados de revisão humana</div>
+              </div>
+              <button class="btn btn-sm" onclick="switchTab('otimizador')">Abrir Otimizador</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Origem</th><th>Descrição</th><th>Impacto</th><th>Ação</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span class="badge badge-amber">Acima do Teto</span></td>
+                    <td>7 cartas excedem R$ 25,00 (ex.: Umbreon ex SIR)</td>
+                    <td class="tabular">R$ 612,00</td>
+                    <td><button class="btn btn-sm" onclick="openOptimizerSubtab('acima')">Revisar</button></td>
+                  </tr>
+                  <tr>
+                    <td><span class="badge badge-red">Sem Estoque</span></td>
+                    <td>4 cartas indisponíveis nas lojas analisadas</td>
+                    <td class="tabular">—</td>
+                    <td><button class="btn btn-sm" onclick="openOptimizerSubtab('semestoque')">Ver lista</button></td>
+                  </tr>
+                  <tr>
+                    <td><span class="badge badge-purple">Fila Liga</span></td>
+                    <td>2 lojas aguardando resolução manual (Captcha / Esgotado)</td>
+                    <td class="tabular">38 cartas</td>
+                    <td><button class="btn btn-sm" onclick="switchTab('carrinhos')">Resolver</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Top Edições por Custo-Benefício (ranking_edicoes.csv)</div>
+                <div class="card-sub">Progresso atual das coleções prioritárias</div>
+              </div>
+              <button class="btn btn-sm" onclick="switchTab('rastreamento')">Gerenciar</button>
+            </div>
+            <div id="home-priority-list" style="display:flex; flex-direction:column; gap:12px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TELA 2: RASTREAMENTO & EDIÇÕES -->
+      <section class="tab-view" id="tab-rastreamento">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="flex items-center gap-8" style="flex-wrap:wrap;">
+                <div class="card-title">Rastreamento de Faltantes &amp; Coleções (config/colecoes.json)</div>
+                <span class="badge badge-blue tabular" id="track-csv-counter">0/0 CSVs gerados</span>
+              </div>
+              <div class="card-sub">Status dos arquivos <span class="mono">liga_&lt;edicao&gt;.csv</span> e coleta de faltantes na LigaPokémon</div>
+            </div>
+            <div class="flex items-center gap-8" style="flex-wrap:wrap;">
+              <button class="btn btn-warning" id="btn-run-missing" onclick="runRastreadorSim('missing')" title="Equivalente a: python -m pokemon_tcg rastrear">
+                ↻ Rastrear ausentes
+              </button>
+              <button class="btn btn-primary" id="btn-run-rastreador" onclick="openLimparConfirm()" title="Equivalente a: python -m pokemon_tcg rastrear --limpar">
+                ▶ Atualizar rastreamento de faltantes
+              </button>
+            </div>
+          </div>
+
+          <div class="form-grid mb-12">
+            <div class="field">
+              <label>Buscar edição ou sigla</label>
+              <input type="text" class="input" id="filter-set-search" placeholder="Ex.: Prismatic, PRE, 151..." oninput="renderEdicoes()" />
+            </div>
+            <div class="field">
+              <label>Filtro de rastreamento</label>
+              <select id="filter-track-mode" onchange="onTrackFilterChange()">
+                <option value="all">Todas as edições</option>
+                <option value="with_csv">Com CSV gerado</option>
+                <option value="missing_csv">Sem CSV / Pendente</option>
+                <option value="incomplete">Incompletas</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Ordenação</label>
+              <select id="filter-track-sort" onchange="renderEdicoes()">
+                <option value="pending_first">Pendentes / Sem CSV primeiro</option>
+                <option value="missing_desc">Mais faltantes</option>
+                <option value="alpha">Sigla (A–Z)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Progress + Live Log -->
+          <div id="rastreador-runner" style="display:none; margin-bottom:14px;">
+            <div class="flex justify-between items-center mb-12" style="margin-bottom:6px;">
+              <span class="text-info" style="font-size:12.5px; font-weight:600;" id="rastreador-step-label">Preparando coleta...</span>
+              <span class="tabular mono text-secondary" style="font-size:12px;" id="rastreador-pct">0%</span>
+            </div>
+            <div class="progress-track" style="margin-bottom:10px;">
+              <div class="progress-fill" id="rastreador-bar" style="width:0%"></div>
+            </div>
+            <div id="rastreador-pause-banner" class="alert alert-warning" style="display:none; margin-bottom:10px;">
+              <div class="action-bar">
+                <div class="flex justify-between items-center" style="flex-wrap:wrap; gap:8px;">
+                  <div>
+                    <strong>⚠️ Intervenção manual necessária na LigaPokémon:</strong> lote <span class="mono" id="rastreador-pause-lot">JTG</span>
+                  </div>
+                  <div class="chip-group" style="margin-top:0;">
+                    <button type="button" class="chip" onclick="handleVerificationAction('rastreador', 'continuar')" title="Tentar novamente / continuar com a URL">c / ENTER • Continuar</button>
+                    <button type="button" class="chip" onclick="handleVerificationAction('rastreador', 'manual')" title="Já abri a página da carta manualmente no Chrome">m • Manual</button>
+                    <button type="button" class="chip" onclick="handleVerificationAction('rastreador', 'pular')" title="Pular apenas esta carta">p • Pular</button>
+                    <button type="button" class="chip" onclick="handleVerificationAction('rastreador', 'sair')" title="Sair salvando tudo o que já foi coletado">s • Sair (salvar)</button>
+                  </div>
+                </div>
+                <div class="action-input-row">
+                  <input type="text" class="input mono" id="rastreador-action-input" placeholder="Escolha [c / m / p / s] ou ENTER para continuar..." onkeydown="if(event.key==='Enter') handleVerificationAction('rastreador')" />
+                  <button type="button" class="btn btn-warning btn-sm" onclick="handleVerificationAction('rastreador')">Enviar Ação</button>
+                </div>
+              </div>
+            </div>
+            <div class="log-box" id="rastreador-live-log"></div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Sigla</th>
+                  <th>Edição (pkmn.gg)</th>
+                  <th>Completude</th>
+                  <th>Faltantes</th>
+                  <th>Custo Médio Est.</th>
+                  <th>Arquivo (liga_&lt;edicao&gt;.csv)</th>
+                  <th>Último Rastreamento</th>
+                  <th>Status / Ação</th>
+                </tr>
+              </thead>
+              <tbody id="edicoes-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TELA 3: OTIMIZADOR DE CARRINHO -->
+      <section class="tab-view" id="tab-otimizador">
+        <div class="alert alert-warning mb-12">
+          <span>⚠️</span>
+          <div>
+            <strong>Frete não incluído no orçamento:</strong> O otimizador considera apenas o valor das cartas por loja (<span class="mono">budget_target</span>). Valores de envio são calculados apenas no checkout da LigaPokémon.
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Parâmetros de Otimização</div>
+              <div class="card-sub">Configure teto por carta, orçamento alvo e limite máximo de lojas</div>
+            </div>
+            <button class="btn btn-primary" id="btn-run-otimizador" onclick="runOtimizadorSim()">
+              ⚡ Recalcular Cenários
+            </button>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label>Teto por Carta (--teto R$, vazio = none)</label>
+              <input type="number" class="input tabular" id="opt-max-card" value="20" min="0.01" step="1" placeholder="Sem limite (none)" />
+            </div>
+            <div class="field">
+              <label>Orçamento Alvo (--orcamento R$, vazio = none)</label>
+              <input type="number" class="input tabular" id="opt-budget" value="" min="1" step="10" placeholder="Sem limite (none)" oninput="renderScenarios(); renderOptimizerSubtabs();" />
+            </div>
+            <div class="field">
+              <label>Máx. Lojas (--max-lojas)</label>
+              <select id="opt-max-stores" onchange="renderScenarios()">
+                <option value="1">1 loja</option>
+                <option value="2">Até 2 lojas</option>
+                <option value="3">Até 3 lojas</option>
+                <option value="4" selected>Até 4 lojas</option>
+                <option value="5">Até 5 lojas</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Escopo de Edições (--estrito)</label>
+              <select id="opt-strict" onchange="onOptStrictChange()">
+                <option value="flexivel">Flexível (priority_sets + demais)</option>
+                <option value="estrito">Estrito (apenas priority_sets)</option>
+              </select>
+            </div>
+          </div>
+          <div class="mt-12" style="padding-top:12px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+            <label class="flex items-center gap-8" style="cursor:pointer; font-size:12.5px; font-weight:600; color:var(--text-secondary);">
+              <span class="switch">
+                <input type="checkbox" id="opt-ranking-edicoes" />
+                <span class="slider"></span>
+              </span>
+              Gerar ranking de edições (<span class="mono">--ranking-edicoes</span>)
+            </label>
+          </div>
+          <div class="mt-12" style="padding-top:12px; border-top:1px solid var(--border);">
+            <div class="flex justify-between items-center" style="flex-wrap:wrap; gap:6px;">
+              <label style="font-size:11.5px; color:var(--text-secondary); font-weight:600;">
+                Edições Prioritárias (<span class="mono">priority_sets</span> — apenas edições com CSV disponível)
+              </label>
+              <span class="text-muted" style="font-size:11.5px;" id="opt-priority-summary">4 selecionadas</span>
+            </div>
+            <div class="chip-group" id="opt-priority-chips"></div>
+          </div>
+        </div>
+
+        <!-- Comparativo de Cenários (1 a 5 lojas) -->
+        <div class="card mt-16">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Comparativo de Cenários (resumo_cenarios_lojas.csv)</div>
+              <div class="card-sub">Clique em um cenário para inspecionar o detalhamento por loja</div>
+            </div>
+            <span class="badge badge-blue" id="opt-selected-badge">Cenário Selecionado: 3 Lojas</span>
+          </div>
+          <div class="grid grid-5" id="scenarios-grid"></div>
+        </div>
+
+        <!-- Sub-tabs: Detalhamento / Acima do Teto / Sem Estoque -->
+        <div class="card mt-16">
+          <div class="card-header">
+            <div class="subtabs">
+              <button class="subtab active" data-opt-sub="detalhe" onclick="switchOptSubtab('detalhe')">Detalhamento por Loja</button>
+              <button class="subtab" data-opt-sub="acima" onclick="switchOptSubtab('acima')">Acima do Teto (<span id="count-acima">7</span>)</button>
+              <button class="subtab" data-opt-sub="semestoque" onclick="switchOptSubtab('semestoque')">Sem Estoque (<span id="count-semestoque">4</span>)</button>
+            </div>
+            <button class="btn btn-sm btn-info" onclick="sendToCartQueue()">Enviar Cenário para Fila de Carrinho →</button>
+          </div>
+
+          <div id="opt-sub-detalhe"></div>
+          <div id="opt-sub-acima" style="display:none;"></div>
+          <div id="opt-sub-semestoque" style="display:none;"></div>
+        </div>
+      </section>
+
+      <!-- TELA 4: CARRINHOS (carrinho/montador.py) -->
+      <section class="tab-view" id="tab-carrinhos">
+        <div class="card mb-12" style="margin-bottom:16px;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Parâmetros de Execução (carrinho/montador.py)</div>
+              <div class="card-sub">Vincule o cenário do otimizador, loja alvo, concorrência de abas e políticas de execução</div>
+            </div>
+            <span class="badge badge-blue tabular" id="cart-scenario-summary">3 lojas • R$ 389,50 (sem frete)</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label>Cenário / Arquivo (--cenario / --arquivo)</label>
+              <select id="cart-scenario-select" onchange="onCartScenarioChange(true)">
+                <option value="melhor">melhor_carrinho_detalhado.csv (--arquivo)</option>
+                <option value="1">carrinho_cenario_1_lojas.csv (--cenario 1)</option>
+                <option value="2">carrinho_cenario_2_lojas.csv (--cenario 2)</option>
+                <option value="3" selected>carrinho_cenario_3_lojas.csv (--cenario 3)</option>
+                <option value="4">carrinho_cenario_4_lojas.csv (--cenario 4)</option>
+                <option value="5">carrinho_cenario_5_lojas.csv (--cenario 5)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Loja alvo (--loja)</label>
+              <select id="cart-store-select" onchange="updateCartCliPreview(true); renderCartQueue();">
+                <option value="all">Todas as lojas do cenário</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Edição alvo (--edicao)</label>
+              <select id="cart-set-select" onchange="updateCartCliPreview(true)">
+                <option value="all">Todas as edições</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Abas simultâneas (--abas)</label>
+              <input type="number" class="input tabular" id="cart-tabs-input" value="2" min="1" max="6" oninput="updateCartCliPreview(true)" />
+            </div>
+            <div class="field">
+              <label>Modo de execução (--executar)</label>
+              <select id="cart-exec-mode" onchange="updateCartCliPreview(true)">
+                <option value="sim">Simulação (padrão, sem --executar)</option>
+                <option value="live">Executar na LigaPokémon (--executar)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between mt-12" style="flex-wrap:wrap; gap:12px; padding-top:12px; border-top:1px solid var(--border);">
+            <div class="flex items-center gap-12" style="flex-wrap:wrap;">
+              <label class="flex items-center gap-8" style="cursor:pointer; font-size:12.5px; font-weight:600; color:var(--text-secondary);">
+                <span class="switch">
+                  <input type="checkbox" id="cart-best-flag" onchange="onCartBestToggle()" />
+                  <span class="slider"></span>
+                </span>
+                Processar carrinho inteiro (--best, ignora --loja e --edicao)
+              </label>
+            </div>
+            <span class="badge badge-amber" id="cart-tabs-warning" style="display:none;">⚠️ Risco de captcha/bloqueio acima de 3 abas</span>
+          </div>
+
+          <div class="mt-12" style="padding:8px 12px; background:var(--bg-input); border:1px solid var(--border); border-radius:var(--radius-sm); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <span class="text-muted" style="font-size:11.5px; font-weight:600;">CLI equivalente:</span>
+            <code class="mono" style="font-size:12px; color:var(--info);" id="cart-cli-preview">python -m pokemon_tcg carrinho --cenario 3 --abas 2</code>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Fila de Execução na LigaPokémon (carrinho/montador.py)</div>
+              <div class="card-sub">Envio por loja com tratamento de pausa manual e log consolidado</div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btn-run-queue" onclick="runCartQueueSim()">▶ Executar Prontos</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Loja</th><th>Cartas</th><th>Subtotal</th><th>Status</th><th>Ação</th></tr>
+              </thead>
+              <tbody id="cart-queue-tbody"></tbody>
+            </table>
+          </div>
+          <div id="cart-pause-banner" class="alert alert-warning mt-12" style="display:none;">
+            <div class="action-bar">
+              <div class="flex justify-between items-center" style="flex-wrap:wrap; gap:8px;">
+                <div>
+                  <strong>⚠️ Intervenção manual necessária na fila:</strong> <span id="cart-pause-store-label">MYP Cards SP</span>
+                </div>
+                <div class="chip-group" style="margin-top:0;">
+                  <button type="button" class="chip" onclick="handleVerificationAction('cart', 'continuar')" title="Tentar novamente / continuar com a URL">c / ENTER • Continuar</button>
+                  <button type="button" class="chip" onclick="handleVerificationAction('cart', 'manual')" title="Já abri a página manualmente no Chrome">m • Manual</button>
+                  <button type="button" class="chip" onclick="handleVerificationAction('cart', 'pular')" title="Pular apenas este item">p • Pular</button>
+                  <button type="button" class="chip" onclick="handleVerificationAction('cart', 'sair')" title="Sair salvando progresso atual">s • Sair (salvar)</button>
+                </div>
+              </div>
+              <div class="action-input-row">
+                <input type="text" class="input mono" id="cart-action-input" placeholder="Escolha [c / m / p / s] ou repetir/abortar..." onkeydown="if(event.key==='Enter') handleVerificationAction('cart')" />
+                <button type="button" class="btn btn-warning btn-sm" onclick="handleVerificationAction('cart')">Enviar Ação</button>
+              </div>
+            </div>
+          </div>
+          <div class="alert alert-info mt-12">
+            <span>ℹ️</span>
+            <div>Lojas com <strong>Ação Manual Necessária</strong> pausam apenas o lote afetado (ex.: reCAPTCHA ou item esgotado no checkout).</div>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Resumo de Saída (log_carrinhos_liga.csv)</div>
+              <div class="card-sub">Histórico de lotes processados e atalho para auditoria pós-compra</div>
+            </div>
+            <span class="badge badge-neutral mono">data/compras/log_carrinhos_liga.csv</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Horário</th><th>Loja</th><th>Cartas</th><th>Subtotal</th><th>Resultado</th><th>Auditoria</th></tr>
+              </thead>
+              <tbody id="cart-log-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TELA 5: AUDITORIA (snapshot_pkmn.py, raspar_pedido.py, comparar.py) -->
+      <section class="tab-view" id="tab-auditoria">
+        <div class="grid grid-2">
+          <!-- Etapa 1: Snapshot pkmn.gg -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">1. Snapshot pkmn.gg</div>
+                <div class="card-sub mono">auditoria/1_snapshot_pkmn.py</div>
+              </div>
+              <button class="btn btn-info btn-sm" id="btn-gen-snapshot" onclick="generateSnapshotSim()">+ Gerar Novo Snapshot</button>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label>Snapshots salvos (data/auditoria/)</label>
+                <select id="audit-snapshot-select" onchange="onSnapshotSelectChange()">
+                  <option value="snapshot_pkmn_2026-12-27.csv">snapshot_pkmn_2026-12-27.csv (Hoje, 12:30)</option>
+                  <option value="snapshot_pkmn_2026-12-20.csv">snapshot_pkmn_2026-12-20.csv (20/12, 18:15)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Status do Snapshot</label>
+                <div class="input" style="background:var(--bg-input); display:flex; align-items:center; justify-content:space-between;">
+                  <span class="tabular" id="audit-snapshot-meta">1.482 cartas • 25 coleções</span>
+                  <span class="badge badge-green">Pronto</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Etapa 2: Raspagem de Pedido -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">2. Raspagem de Pedido</div>
+                <div class="card-sub mono">auditoria/2_raspar_pedido.py</div>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btn-scrape-order" onclick="scrapeOrderSim()">↻ Raspar Pedido</button>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label>Código do Pedido (LigaPokémon)</label>
+                <input type="text" class="input mono" id="audit-order-code" value="MP1399526" placeholder="Ex.: MP1399526" />
+              </div>
+              <div class="field">
+                <label>Arquivo &amp; Última Raspagem</label>
+                <div class="input" style="background:var(--bg-input); display:flex; align-items:center; justify-content:space-between;">
+                  <span class="mono" style="font-size:12px;" id="audit-order-file">pedido_MP1399526.csv</span>
+                  <span class="badge badge-blue" id="audit-order-status">Raspado hoje</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Etapa 3: Comparação & Conferência -->
+        <div class="card mt-16">
+          <div class="card-header">
+            <div>
+              <div class="card-title">3. Comparação &amp; Conferência (--loja)</div>
+              <div class="card-sub mono">auditoria/3_comparar_entrega.py • Divergências pré/pós-entrega</div>
+            </div>
+            <div class="flex items-center gap-8" style="flex-wrap:wrap;">
+              <span class="badge badge-neutral tabular" id="audit-progress-badge">0/0 conferidos</span>
+              <button class="btn btn-sm" onclick="exportAuditCsvSim()">⬇ Exportar CSV (simulado)</button>
+            </div>
+          </div>
+
+          <div class="form-grid mb-12">
+            <div class="field">
+              <label>Snapshot Pré-compra (--pre)</label>
+              <select id="audit-pre-select" onchange="updateAuditCliPreview(true)">
+                <option value="snapshot_pkmn_006.csv" selected>snapshot_pkmn_006.csv</option>
+                <option value="snapshot_pkmn_2026-12-20.csv">snapshot_pkmn_2026-12-20.csv</option>
+                <option value="snapshot_pkmn_007.csv">snapshot_pkmn_007.csv</option>
+                <option value="snapshot_pkmn_2026-12-27.csv">snapshot_pkmn_2026-12-27.csv</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Snapshot Pós-entrega (--pos)</label>
+              <select id="audit-pos-select" onchange="updateAuditCliPreview(true)">
+                <option value="snapshot_pkmn_007.csv" selected>snapshot_pkmn_007.csv</option>
+                <option value="snapshot_pkmn_2026-12-27.csv">snapshot_pkmn_2026-12-27.csv</option>
+                <option value="snapshot_pkmn_006.csv">snapshot_pkmn_006.csv</option>
+                <option value="snapshot_pkmn_2026-12-20.csv">snapshot_pkmn_2026-12-20.csv</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Arquivo do Pedido (--pedido)</label>
+              <select id="audit-pedido-select" onchange="updateAuditCliPreview(true)">
+                <option value="pedido_MP1399526.csv" selected>pedido_MP1399526.csv</option>
+                <option value="pedido_MP1398410.csv">pedido_MP1398410.csv</option>
+                <option value="pedido_MP1397205.csv">pedido_MP1397205.csv</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Selecionar Loja (--loja)</label>
+              <select id="audit-store-select" onchange="updateAuditCliPreview(true); renderAuditDivergences();">
+                <option value="Admir das Garde" selected>Admir das Garde</option>
+                <option value="Dellos TCG">Dellos TCG</option>
+                <option value="Mythos TCG">Mythos TCG</option>
+                <option value="Epic Game Store">Epic Game Store</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Filtrar por divergência</label>
+              <select id="audit-type-filter" onchange="renderAuditDivergences()">
+                <option value="all">Todos os tipos</option>
+                <option value="Faltando">Faltando</option>
+                <option value="Extra">Extra</option>
+                <option value="Variante Trocada">Variante Trocada</option>
+                <option value="OK">OK</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Executar Comparação</label>
+              <button class="btn btn-info" id="btn-run-comparar" style="width:100%; justify-content:center;" onclick="simulateSnapshotUpload()">
+                ⚡ Comparar Snapshot × Pedido
+              </button>
+            </div>
+          </div>
+
+          <div id="audit-same-snap-warn" class="alert alert-warning mb-12" style="display:none;">
+            <span>⚠️</span>
+            <div><strong>Snapshots idênticos selecionados:</strong> <span class="mono">--pre</span> e <span class="mono">--pos</span> apontam para o mesmo arquivo. Selecione snapshots distintos para comparar a entrega.</div>
+          </div>
+
+          <div class="mb-12" style="padding:8px 12px; background:var(--bg-input); border:1px solid var(--border); border-radius:var(--radius-sm); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <span class="text-muted" style="font-size:11.5px; font-weight:600;">CLI equivalente:</span>
+            <code class="mono" style="font-size:12px; color:var(--info);" id="audit-cli-preview">python -m pokemon_tcg comparar --pre data/auditoria/snapshots/snapshot_pkmn_006.csv --pos data/auditoria/snapshots/snapshot_pkmn_007.csv --pedido data/auditoria/pedidos/pedido_MP1399526.csv --loja "Admir das Garde"</code>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Carta</th><th>Esperado</th><th>Recebido</th><th>Divergência</th><th>Status</th></tr>
+              </thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TELA 5: VALUATION & HISTÓRICO -->
+      <section class="tab-view" id="tab-valuation">
+        <div class="grid grid-4">
+          <div class="card">
+            <div class="kpi-label">Patrimônio Filtrado</div>
+            <div class="kpi-value tabular text-green" id="val-kpi-total">R$ 18.420,50</div>
+            <div class="kpi-meta" id="val-kpi-cards">1.482 cartas precificadas</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Variação (30 dias)</div>
+            <div class="kpi-value tabular text-info">+6,4%</div>
+            <div class="kpi-meta">+R$ 1.108,20 vs. mês anterior</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Status Cache SQLite</div>
+            <div class="kpi-value tabular" style="font-size:20px;" id="val-cache-hit">94,2% Hit</div>
+            <div class="kpi-meta" id="val-cache-ttl">TTL restante: 18h 40m • 1.396 válidas</div>
+          </div>
+          <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div class="kpi-label">Atualização de Mercado <span class="mono text-muted" style="font-size:10.5px;">--snapshot</span></div>
+            <select id="val-snapshot-select" class="mono" style="margin-top:6px; font-size:12px;" onchange="onValSnapshotChange(true)">
+              <option value="snapshot_pkmn_2026-12-27.csv" selected>snapshot_pkmn_2026-12-27.csv</option>
+              <option value="snapshot_pkmn_007.csv">snapshot_pkmn_007.csv</option>
+              <option value="snapshot_pkmn_2026-12-20.csv">snapshot_pkmn_2026-12-20.csv</option>
+              <option value="__custom__">Caminho customizado...</option>
+            </select>
+            <input type="text" class="input mono" id="val-snapshot-custom" style="display:none; margin-top:6px; font-size:12px;" value="data/auditoria/snapshots/snapshot_pkmn_007.csv" placeholder="data/auditoria/snapshots/..." oninput="onValSnapshotChange(false)" />
+            <div class="kpi-meta mono" id="val-active-snapshot" style="margin-top:5px; font-size:11px;">Base: snapshot_pkmn_2026-12-27.csv</div>
+            <div class="flex gap-8" style="margin-top:8px;">
+              <button class="btn btn-primary" style="flex:1; justify-content:center;" id="btn-recalc-val" onclick="recalcValuationSim()">
+                ↻ Recalcular Valuation
+              </button>
+              <button class="btn btn-info" style="justify-content:center;" id="btn-open-dashboard" onclick="openValuationDashboard()">
+                📊 Abrir Dashboard
+              </button>
+            </div>
+            <div class="kpi-meta" id="val-last-calc" style="margin-top:6px;">Último cálculo: Hoje, 11:15</div>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Série Histórica Patrimonial (Últimos 6 meses)</div>
+              <div class="card-sub">Evolução consolidada em R$ (dados mockados do dashboard.py)</div>
+            </div>
+            <span class="badge badge-green" id="val-chart-hover">Passe o mouse nos pontos</span>
+          </div>
+          <div class="chart-wrap">
+            <svg id="val-chart" viewBox="0 0 760 190" style="width:100%; height:190px; display:block;"></svg>
+            <div class="chart-tooltip" id="val-chart-tooltip"></div>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Explorar Itens da Coleção</div>
+              <div class="card-sub">Filtros por coleção, raridade e acabamento</div>
+            </div>
+          </div>
+          <div class="form-grid mb-12">
+            <div class="field">
+              <label>Coleção</label>
+              <select id="val-filter-set" onchange="renderValuation()">
+                <option value="all">Todas as coleções</option>
+                <option value="PRE">Prismatic Evolutions (PRE)</option>
+                <option value="151">151 (MEW)</option>
+                <option value="SSP">Surging Sparks (SSP)</option>
+                <option value="PAF">Paldean Fates (PAF)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Raridade</label>
+              <select id="val-filter-rarity" onchange="renderValuation()">
+                <option value="all">Todas as raridades</option>
+                <option value="SIR">Special Illustration Rare</option>
+                <option value="IR">Illustration Rare</option>
+                <option value="DR">Double Rare</option>
+                <option value="HR">Hyper Rare</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Acabamento</label>
+              <select id="val-filter-finish" onchange="renderValuation()">
+                <option value="all">Todos os acabamentos</option>
+                <option value="Foil">Foil / Holofoil</option>
+                <option value="Reverse Foil">Reverse Foil</option>
+                <option value="Master Ball">Master Ball</option>
+                <option value="Normal">Normal</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Carta</th><th>Coleção</th><th>Raridade</th><th>Acabamento</th><th>Qtd</th><th>Unitário (R$)</th><th>Total (R$)</th></tr>
+              </thead>
+              <tbody id="val-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Collapsible Technical Console -->
+    <div class="console-drawer collapsed" id="console-drawer">
+      <div class="console-header" onclick="toggleConsole()">
+        <div class="flex items-center gap-8">
+          <span class="mono" style="color:var(--accent);">●</span>
+          <strong>Console Técnico (CLI Equivalente &amp; Logs)</strong>
+          <span class="text-muted" id="console-last-cmd">Pronto</span>
+        </div>
+        <span id="console-toggle-label">▲ Expandir</span>
+      </div>
+      <div class="console-body" id="console-body">
+        <div class="log-dim">[init] Conectando à API local em 127.0.0.1...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Confirmation Modal for --limpar -->
+  <div class="modal-backdrop" id="modal-confirm-limpar" role="dialog" aria-modal="true" aria-labelledby="modal-limpar-title">
+    <div class="modal-box">
+      <div class="flex items-center gap-8 mb-12">
+        <span class="badge badge-amber">Confirmação • --limpar</span>
+        <strong id="modal-limpar-title" style="font-size:15px;">Atualizar rastreamento de faltantes</strong>
+      </div>
+      <div class="alert alert-warning mb-12">
+        <span>⚠️</span>
+        <div>
+          Esta ação equivale a <span class="mono">python -m pokemon_tcg rastrear --limpar</span>: os arquivos <span class="mono">liga_&lt;edicao&gt;.csv</span> existentes serão limpos e todas as coleções serão rastreadas novamente do zero.
+        </div>
+      </div>
+      <p class="text-secondary" style="font-size:13px; margin-bottom:16px;">
+        Se quiser apenas completar coleções sem CSV ou pendentes, use <strong>Rastrear ausentes</strong> (<span class="mono">python -m pokemon_tcg rastrear</span>). Deseja continuar?
+      </p>
+      <div class="flex justify-between items-center gap-8" style="justify-content:flex-end;">
+        <button class="btn" onclick="closeLimparConfirm()">Cancelar</button>
+        <button class="btn btn-primary" onclick="confirmLimparRun()">Confirmar e executar (--limpar)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      activeTab: 'home',
+      strictMode: 'flexivel',
+      selectedScenarioStores: 3,
+      optSubtab: 'detalhe',
+      activeJobId: null,
+      activeJobKind: null,
+      activeEventSource: null,
+      edicoes: [],
+      scenarios: [],
+      storeDetails: {},
+      storeTotals: {},
+      aboveCap: [],
+      outOfStock: [],
+      cartQueue: [],
+      cartLogRows: [],
+      auditoria: { snapshots: [], pedidos: [], relatorios: [], lojas: [], divergencias: [], selected: {} },
+      valuation: { snapshots: [], history: [], items: [], filter_options: { colecoes: [], raridades: [], acabamentos: [] }, cache: {} },
+      activeCartPauseIdx: null,
+    };
+
+    const brl = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    async function apiGet(url) {
+      const res = await fetch(url);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: res.statusText }));
+        throw new Error(err.detail || res.statusText);
+      }
+      return res.json();
+    }
+
+    async function apiPost(url, body = {}) {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: res.statusText }));
+        throw new Error(err.detail || res.statusText);
+      }
+      return res.json();
+    }
+
+    function logConsole(msg, level = 'dim') {
+      const body = document.getElementById('console-body');
+      const now = new Date().toTimeString().slice(0, 8);
+      const div = document.createElement('div');
+      div.className = `log-${level}`;
+      div.textContent = `[${now}] ${msg}`;
+      body.appendChild(div);
+      body.scrollTop = body.scrollHeight;
+      document.getElementById('console-last-cmd').textContent = msg;
+    }
+
+    function showToast(msg, type = 'ok') {
+      const container = document.getElementById('toast-container');
+      const t = document.createElement('div');
+      t.className = `toast ${type === 'warn' ? 'warn' : type === 'info' ? 'info' : ''}`;
+      t.textContent = msg;
+      container.appendChild(t);
+      setTimeout(() => t.remove(), 3800);
+    }
+
+    function toggleConsole() {
+      const drawer = document.getElementById('console-drawer');
+      drawer.classList.toggle('collapsed');
+      document.getElementById('console-toggle-label').textContent =
+        drawer.classList.contains('collapsed') ? '▲ Expandir' : '▼ Recolher';
+    }
+
+    const tabMeta = {
+      home: ['Visão Geral', 'Dados reais de config/colecoes.json e data/'],
+      rastreamento: ['Rastreamento & Edições', 'config/colecoes.json • data/edicoes/liga_*.csv'],
+      otimizador: ['Otimizador de Carrinho', 'precos/otimizador.py • Orçamento sem frete'],
+      carrinhos: ['Carrinhos', 'carrinho/montador.py • Fila LigaPokémon e log_carrinhos_liga.csv'],
+      auditoria: ['Auditoria', 'auditoria/snapshot_pkmn.py, raspar_pedido.py e comparar.py'],
+      valuation: ['Valuation & Histórico', 'valuation_cache.db, historico_consolidado.csv e parquet']
+    };
+
+    function switchTab(tabId) {
+      state.activeTab = tabId;
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+      document.querySelectorAll('.tab-view').forEach(v => v.classList.toggle('active', v.id === `tab-${tabId}`));
+      document.getElementById('topbar-title').textContent = tabMeta[tabId][0];
+      document.getElementById('topbar-sub').textContent = tabMeta[tabId][1];
+    }
+
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    function openOptimizerSubtab(sub) {
+      switchTab('otimizador');
+      switchOptSubtab(sub);
+    }
+
+    function quickRun(target) {
+      if (target === 'rastreador') {
+        switchTab('rastreamento');
+        runRastreadorSim('missing');
+      } else if (target === 'otimizador') {
+        switchTab('otimizador');
+        runOtimizadorSim();
+      }
+    }
+
+    function updateAbortButton(activeJob) {
+      const btn = document.getElementById('btn-abort-job');
+      if (!btn) return;
+      if (activeJob && (activeJob.status === 'running' || activeJob.status === 'paused')) {
+        btn.style.display = 'inline-flex';
+        btn.disabled = false;
+        btn.textContent = `⏹ Interromper (${activeJob.kind})`;
+      } else {
+        btn.style.display = 'none';
+        btn.disabled = false;
+        btn.textContent = '⏹ Interromper';
+      }
+    }
+
+    async function abortActiveJob() {
+      const btn = document.getElementById('btn-abort-job');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Interrompendo...';
+      }
+      try {
+        const res = await apiPost('/api/jobs/abort-active', {});
+        logConsole(`⏹ Interrupção enviada para ${res.kind} (${res.job_id})`, 'warn');
+        showToast(`Interrompendo job ${res.kind}...`, 'warn');
+      } catch (err) {
+        showToast(err.message, 'warn');
+        updateAbortButton(null);
+      }
+    }
+
+    // --- JOB STREAMING (SSE) & PAUSE HANDLER ---
+    function subscribeToJob(job, { onLog, onPause, onResume, onDone }) {
+      if (state.activeEventSource) {
+        state.activeEventSource.close();
+      }
+      state.activeJobId = job.id;
+      state.activeJobKind = job.kind;
+      updateAbortButton({ id: job.id, kind: job.kind, status: job.status || 'running' });
+      const es = new EventSource(`/api/jobs/${job.id}/events`);
+      state.activeEventSource = es;
+
+      es.onmessage = (evt) => {
+        const payload = JSON.parse(evt.data);
+        if (payload.type === 'init' && payload.job) {
+          updateAbortButton(payload.job);
+        } else if (payload.type === 'log') {
+          logConsole(payload.entry.text, payload.entry.level || 'dim');
+          if (onLog) onLog(payload);
+        } else if (payload.type === 'pause') {
+          updateAbortButton({ id: job.id, kind: job.kind, status: 'paused' });
+          if (onPause) onPause(payload.pause_context || {});
+        } else if (payload.type === 'resume') {
+          updateAbortButton({ id: job.id, kind: job.kind, status: 'running' });
+          if (onResume) onResume(payload.action);
+        } else if (payload.type === 'done') {
+          es.close();
+          state.activeEventSource = null;
+          state.activeJobId = null;
+          updateAbortButton(null);
+          if (onDone) onDone(payload);
+        }
+      };
+      es.onerror = () => {
+        es.close();
+      };
+    }
+
+    async function handleVerificationAction(context, presetAction) {
+      const inputEl = document.getElementById(context === 'rastreador' ? 'rastreador-action-input' : 'cart-action-input');
+      const rawVal = presetAction !== undefined ? presetAction : (inputEl ? inputEl.value : '');
+      if (inputEl && presetAction === undefined) inputEl.value = '';
+
+      if (!state.activeJobId) {
+        showToast('Nenhum job pausado no momento', 'warn');
+        return;
+      }
+      try {
+        const res = await apiPost(`/api/jobs/${state.activeJobId}/action`, { action: rawVal });
+        logConsole(`[ACTION] ${res.action} enviado ao job ${state.activeJobId}`, 'ok');
+      } catch (err) {
+        showToast(err.message, 'warn');
+        logConsole(`[AVISO] ${err.message}`, 'warn');
+      }
+    }
+
+    // --- LOADERS ---
+    async function loadHome() {
+      const data = await apiGet('/api/home');
+      document.getElementById('side-last-sync').textContent = data.ultima_coleta;
+      document.getElementById('side-missing').textContent = `${data.total_faltantes} cartas`;
+      document.getElementById('side-badge-faltantes').textContent = data.total_faltantes;
+      document.getElementById('side-valuation').textContent = brl(data.valor_estimado);
+      document.getElementById('home-valuation').textContent = brl(data.valor_estimado);
+      document.getElementById('home-total-faltantes').textContent = data.total_faltantes;
+      document.getElementById('home-faltantes-meta').textContent = `${data.total_csvs}/${data.total_edicoes} CSVs gerados`;
+      document.getElementById('side-badge-manual').textContent = data.manual_carrinhos;
+      document.getElementById('side-badge-auditoria').textContent = data.divergencias_pendentes;
+      document.getElementById('home-auditoria-count').textContent = data.pedidos_auditoria;
+      document.getElementById('home-auditoria-meta').textContent = `${data.divergencias_pendentes} divergência(s) • ${data.manual_carrinhos} fila(s) manual`;
+
+      if (data.cache && data.cache.exists) {
+        document.getElementById('side-cache-status').textContent = `${data.cache.hit_pct}% válido (TTL ${data.cache.ttl_hours}h)`;
+      }
+
+      const homeList = document.getElementById('home-priority-list');
+      homeList.innerHTML = (data.top_edicoes || []).map(e => {
+        const pct = e.total > 0 ? Math.round((e.possuido / e.total) * 100) : 0;
+        return `
+          <div>
+            <div class="flex justify-between" style="font-size:12.5px; margin-bottom:4px;">
+              <strong>${e.sigla} — ${e.nome}</strong>
+              <span class="tabular text-secondary">${pct}% (${e.faltantes} falt.)</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+          </div>
+        `;
+      }).join('') || '<div class="text-muted">Nenhuma edição pendente.</div>';
+    }
+
+    async function loadRastreamento() {
+      const data = await apiGet('/api/rastreamento');
+      state.edicoes = data.edicoes || [];
+      renderEdicoes();
+      renderPriorityChips();
+      document.getElementById('home-priority-count').textContent = state.edicoes.filter(e => e.priority).length;
+    }
+
+    async function loadOtimizador(cenario = null) {
+      const url = cenario ? `/api/otimizador?cenario=${cenario}` : '/api/otimizador';
+      const data = await apiGet(url);
+      state.scenarios = data.scenarios || [];
+      state.selectedScenarioStores = data.selected_cenario || 3;
+      state.storeDetails = data.store_details || {};
+      state.storeTotals = data.store_totals || {};
+      state.aboveCap = data.above_cap || [];
+      state.outOfStock = data.out_of_stock || [];
+      renderScenarios();
+      renderOptimizerSubtabs();
+    }
+
+    async function loadCarrinhos(cenarioOverride = null, shouldLog = false) {
+      const qs = cenarioOverride ? `?cenario=${encodeURIComponent(cenarioOverride)}` : '';
+      const data = await apiGet(`/api/carrinhos${qs}`);
+      state.cartQueue = data.queue || [];
+      state.cartLogRows = data.log_rows || [];
+
+      const scenSel = document.getElementById('cart-scenario-select');
+      if (scenSel && data.available_scenarios && data.available_scenarios.length) {
+        scenSel.innerHTML = data.available_scenarios.map(s => `<option value="${s.value}">${s.label}</option>`).join('');
+        if (data.selected_cenario && [...scenSel.options].some(o => o.value === data.selected_cenario)) {
+          scenSel.value = data.selected_cenario;
+        }
+      }
+
+      const storeSel = document.getElementById('cart-store-select');
+      if (storeSel) {
+        const prevStore = storeSel.value;
+        const stores = data.stores || [];
+        storeSel.innerHTML = '<option value="all">Todas as lojas do cenário</option>' +
+          stores.map(s => `<option value="${s.value}">${s.label}</option>`).join('');
+        storeSel.value = stores.some(s => s.value === prevStore) ? prevStore : 'all';
+      }
+
+      const setSel = document.getElementById('cart-set-select');
+      if (setSel) {
+        const prevSet = setSel.value;
+        const editions = data.editions || [];
+        setSel.innerHTML = '<option value="all">Todas as edições</option>' +
+          editions.map(e => `<option value="${e.value}">${e.label}</option>`).join('');
+        setSel.value = editions.some(e => e.value === prevSet) ? prevSet : 'all';
+      }
+
+      updateCartCliPreview(shouldLog);
+      renderCartQueue();
+    }
+
+    async function loadAuditoria(resetDefaults = false) {
+      const pre = resetDefaults ? '' : (document.getElementById('audit-pre-select')?.value || '');
+      const pos = resetDefaults ? '' : (document.getElementById('audit-pos-select')?.value || '');
+      const pedido = document.getElementById('audit-pedido-select')?.value || '';
+      const loja = document.getElementById('audit-store-select')?.value || '';
+      const tipo = document.getElementById('audit-type-filter')?.value || 'all';
+      const qs = new URLSearchParams({ pre, pos, pedido, loja, tipo });
+      const data = await apiGet(`/api/auditoria?${qs.toString()}`);
+      state.auditoria = data;
+      populateAuditSelects(data);
+      updateAuditCliPreview(false);
+      renderAuditDivergences();
+    }
+
+    async function loadValuation() {
+      const colecao = document.getElementById('val-filter-set')?.value || 'all';
+      const raridade = document.getElementById('val-filter-rarity')?.value || 'all';
+      const acabamento = document.getElementById('val-filter-finish')?.value || 'all';
+      const snapshot = document.getElementById('val-snapshot-select')?.value || '';
+      const qs = new URLSearchParams({ colecao, raridade, acabamento, snapshot });
+      const data = await apiGet(`/api/valuation?${qs.toString()}`);
+      state.valuation = data;
+      populateValuationSelects(data);
+      renderValuationChart();
+      renderValuation();
+    }
+
+    // --- TELA 2: RASTREAMENTO ---
+    function onTrackFilterChange() {
+      renderEdicoes();
+    }
+
+    function togglePriority(sigla) {
+      const ed = state.edicoes.find(e => e.sigla === sigla);
+      if (!ed) return;
+      ed.priority = !ed.priority;
+      renderPriorityChips();
+      const prios = state.edicoes.filter(e => e.priority);
+      document.getElementById('home-priority-count').textContent = prios.length;
+      document.getElementById('home-priority-names').textContent = prios.map(p => p.sigla).join(', ') || 'Nenhuma';
+    }
+
+    async function previewCsvMock(arquivo) {
+      try {
+        const data = await apiGet(`/api/rastreamento/preview/${encodeURIComponent(arquivo)}`);
+        logConsole(`Prévia CSV: data/edicoes/${data.arquivo} (${data.preview_count} linhas exibidas)`, 'info');
+        showToast(`${data.arquivo}: ${data.preview_count} linha(s) carregadas`, 'info');
+      } catch (err) {
+        showToast(err.message, 'warn');
+      }
+    }
+
+    function renderEdicoes() {
+      const search = document.getElementById('filter-set-search').value.toLowerCase();
+      const trackFilter = document.getElementById('filter-track-mode').value;
+      const sortMode = document.getElementById('filter-track-sort').value;
+      const tbody = document.getElementById('edicoes-tbody');
+
+      const totalCsv = state.edicoes.filter(e => e.arquivoExiste).length;
+      document.getElementById('track-csv-counter').textContent = `${totalCsv}/${state.edicoes.length} CSVs gerados`;
+
+      let filtered = state.edicoes.filter(e => {
+        const matchSearch = e.sigla.toLowerCase().includes(search) || e.nome.toLowerCase().includes(search) || e.arquivo.toLowerCase().includes(search);
+        const matchTrack =
+          trackFilter === 'all' ||
+          (trackFilter === 'with_csv' && e.arquivoExiste) ||
+          (trackFilter === 'missing_csv' && (!e.arquivoExiste || e.status === 'Pendente')) ||
+          (trackFilter === 'incomplete' && e.faltantes > 0);
+        return matchSearch && matchTrack;
+      });
+
+      filtered.sort((a, b) => {
+        if (sortMode === 'pending_first') {
+          const aPend = (!a.arquivoExiste || a.status === 'Pendente') ? 0 : 1;
+          const bPend = (!b.arquivoExiste || b.status === 'Pendente') ? 0 : 1;
+          if (aPend !== bPend) return aPend - bPend;
+          return b.faltantes - a.faltantes;
+        }
+        if (sortMode === 'missing_desc') return b.faltantes - a.faltantes;
+        return a.sigla.localeCompare(b.sigla);
+      });
+
+      tbody.innerHTML = filtered.map(e => {
+        const pct = e.total > 0 ? Math.round((e.possuido / e.total) * 100) : 0;
+        const isPending = !e.arquivoExiste || e.status === 'Pendente';
+        const csvBadge = e.arquivoExiste
+          ? '<span class="badge badge-green">CSV existe</span>'
+          : '<span class="badge badge-red">Ausente</span>';
+        const statusBadge = e.status === 'Completa'
+          ? '<span class="badge badge-green">Completa</span>'
+          : e.status === 'Pendente'
+            ? '<span class="badge badge-amber">Pendente</span>'
+            : '<span class="badge badge-blue">Atualizado</span>';
+        const previewBtn = e.arquivoExiste
+          ? `<button class="btn btn-sm" onclick="previewCsvMock('${e.arquivo}')">Prévia CSV</button>`
+          : '';
+        return `
+          <tr class="${isPending ? 'row-pending' : ''}">
+            <td class="mono"><strong>${e.sigla}</strong></td>
+            <td>${e.nome}</td>
+            <td style="min-width:130px;">
+              <div class="flex justify-between tabular" style="font-size:11.5px; margin-bottom:3px;">
+                <span>${e.possuido}/${e.total}</span><span>${pct}%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+            </td>
+            <td class="tabular"><strong>${e.faltantes}</strong></td>
+            <td class="tabular">${e.custoMedio > 0 ? brl(e.custoMedio) : '—'}</td>
+            <td>
+              <div class="flex items-center gap-8">${csvBadge}</div>
+              <div class="mono text-muted" style="font-size:11px; margin-top:3px;">${e.arquivo}</div>
+            </td>
+            <td class="${e.ultimoRastreamento === 'Nunca rastreado' ? 'text-amber' : 'text-secondary'}" style="font-size:12.5px;">${e.ultimoRastreamento}</td>
+            <td>
+              <div class="flex items-center gap-8" style="flex-wrap:wrap;">${statusBadge}${previewBtn}</div>
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="8" class="text-muted" style="text-align:center; padding:20px;">Nenhuma edição encontrada.</td></tr>';
+    }
+
+    function openLimparConfirm() {
+      document.getElementById('modal-confirm-limpar').classList.add('open');
+    }
+    function closeLimparConfirm() {
+      document.getElementById('modal-confirm-limpar').classList.remove('open');
+    }
+    function confirmLimparRun() {
+      closeLimparConfirm();
+      runRastreadorSim('limpar');
+    }
+
+    async function runRastreadorSim(mode = 'missing') {
+      const btn = document.getElementById('btn-run-rastreador');
+      const btnMissing = document.getElementById('btn-run-missing');
+      const runner = document.getElementById('rastreador-runner');
+      const bar = document.getElementById('rastreador-bar');
+      const pctEl = document.getElementById('rastreador-pct');
+      const stepEl = document.getElementById('rastreador-step-label');
+      const logEl = document.getElementById('rastreador-live-log');
+      const pauseBanner = document.getElementById('rastreador-pause-banner');
+
+      btn.disabled = true;
+      btnMissing.disabled = true;
+      runner.style.display = 'block';
+      pauseBanner.style.display = 'none';
+      logEl.innerHTML = '';
+      bar.style.width = '10%';
+      pctEl.textContent = '10%';
+      stepEl.textContent = 'Executando rastreador em background...';
+
+      try {
+        const job = await apiPost('/api/rastreamento/run', { limpar: mode === 'limpar' });
+        subscribeToJob(job, {
+          onLog: (p) => {
+            const line = document.createElement('div');
+            line.className = `log-${p.entry.level || 'dim'}`;
+            line.textContent = `> ${p.entry.text}`;
+            logEl.appendChild(line);
+            logEl.scrollTop = logEl.scrollHeight;
+            if (p.progress != null) {
+              bar.style.width = `${p.progress}%`;
+              pctEl.textContent = `${p.progress}%`;
+            }
+          },
+          onPause: (ctx) => {
+            document.getElementById('rastreador-pause-lot').textContent = ctx.contexto_carta || 'LIGA';
+            pauseBanner.style.display = 'flex';
+            stepEl.textContent = ctx.motivo || 'Aguardando intervenção manual...';
+            showToast('Intervenção manual necessária na LigaPokémon', 'warn');
+          },
+          onResume: () => {
+            pauseBanner.style.display = 'none';
+            stepEl.textContent = 'Retomando coleta...';
+          },
+          onDone: async (p) => {
+            pauseBanner.style.display = 'none';
+            btn.disabled = false;
+            btnMissing.disabled = false;
+            stepEl.textContent = p.status === 'completed' ? 'Coleta concluída!' : `Finalizado (${p.status})`;
+            await Promise.all([loadRastreamento(), loadHome()]);
+            showToast(p.status === 'completed' ? 'Rastreamento concluído!' : `Status: ${p.status}`, p.status === 'completed' ? 'ok' : 'warn');
+          }
+        });
+      } catch (err) {
+        btn.disabled = false;
+        btnMissing.disabled = false;
+        showToast(err.message, 'warn');
+      }
+    }
+
+    // --- TELA 3: OTIMIZADOR ---
+    function renderPriorityChips() {
+      const container = document.getElementById('opt-priority-chips');
+      const available = state.edicoes.filter(e => e.arquivoExiste && e.faltantes > 0);
+      const selectedCount = available.filter(e => e.priority).length;
+      document.getElementById('opt-priority-summary').textContent = `${selectedCount} selecionada(s)`;
+      container.innerHTML = available.map(e => `
+        <button type="button" class="chip ${e.priority ? 'active' : ''}" onclick="togglePriority('${e.sigla}')" title="${e.nome}">
+          <span>${e.priority ? '★' : '☆'}</span> ${e.sigla}
+        </button>
+      `).join('');
+    }
+
+    function onOptStrictChange() {
+      state.strictMode = document.getElementById('opt-strict').value;
+    }
+
+    function renderScenarios() {
+      const maxStores = parseInt(document.getElementById('opt-max-stores').value, 10);
+      const rawBudget = document.getElementById('opt-budget').value.trim();
+      const budget = rawBudget === '' ? null : parseFloat(rawBudget);
+      const grid = document.getElementById('scenarios-grid');
+
+      grid.innerHTML = state.scenarios.map(sc => {
+        const disabled = sc.stores > maxStores;
+        const selected = sc.stores === state.selectedScenarioStores;
+        const withinBudget = budget === null ? true : sc.total <= budget;
+        const budgetBadge = budget === null
+          ? '<span class="badge badge-neutral">Sem orçamento alvo</span>'
+          : `<span class="badge ${withinBudget ? 'badge-green' : 'badge-red'}">${withinBudget ? 'Dentro do orçamento' : 'Acima do orçamento'}</span>`;
+        return `
+          <div class="scenario-card ${selected ? 'selected' : ''}"
+               style="${disabled ? 'opacity:0.42; pointer-events:none;' : ''}"
+               onclick="selectScenario(${sc.stores})">
+            <div class="flex justify-between items-center mb-12" style="margin-bottom:6px;">
+              <strong>${sc.label}</strong>
+              <span class="badge ${selected ? 'badge-green' : 'badge-neutral'}">${sc.coverage}% cob.</span>
+            </div>
+            <div class="tabular" style="font-size:19px; font-weight:700;">${brl(sc.total)}</div>
+            <div class="text-muted tabular" style="font-size:12px; margin-top:4px; margin-bottom:8px;">${sc.cards} cartas • sem frete</div>
+            ${budgetBadge}
+          </div>
+        `;
+      }).join('') || '<div class="text-muted">Nenhum cenário encontrado em resumo_cenarios_lojas.csv.</div>';
+    }
+
+    async function selectScenario(stores) {
+      state.selectedScenarioStores = stores;
+      document.getElementById('opt-selected-badge').textContent = `Cenário Selecionado: ${stores} Loja${stores > 1 ? 's' : ''}`;
+      await loadOtimizador(stores);
+    }
+
+    function switchOptSubtab(sub) {
+      state.optSubtab = sub;
+      document.querySelectorAll('[data-opt-sub]').forEach(b => b.classList.toggle('active', b.dataset.optSub === sub));
+      document.getElementById('opt-sub-detalhe').style.display = sub === 'detalhe' ? 'block' : 'none';
+      document.getElementById('opt-sub-acima').style.display = sub === 'acima' ? 'block' : 'none';
+      document.getElementById('opt-sub-semestoque').style.display = sub === 'semestoque' ? 'block' : 'none';
+    }
+
+    function renderOptimizerSubtabs() {
+      const sc = state.scenarios.find(s => s.stores === state.selectedScenarioStores) || state.scenarios[0] || { label: '—', total: 0, cards: 0, storeNames: [] };
+      const rawBudget = document.getElementById('opt-budget').value.trim();
+      const budget = rawBudget === '' ? null : parseFloat(rawBudget);
+      const withinBudget = budget === null ? true : sc.total <= budget;
+      const strict = document.getElementById('opt-strict').value;
+      const budgetSummaryBadge = budget === null
+        ? '<span class="badge badge-neutral">Sem orçamento alvo (--orcamento none)</span>'
+        : `<span class="badge ${withinBudget ? 'badge-green' : 'badge-red'}">${withinBudget ? 'Dentro do orçamento' : 'Acima do orçamento'} (alvo ${brl(budget)})</span>`;
+
+      const summaryBanner = `
+        <div class="flex justify-between items-center mb-12" style="padding:10px 14px; background:var(--bg-input); border:1px solid var(--border); border-radius:var(--radius-sm); flex-wrap:wrap; gap:8px;">
+          <div class="flex items-center gap-8" style="flex-wrap:wrap;">
+            <strong>Total Geral do Cenário (${sc.label}):</strong>
+            <span class="tabular text-green" style="font-size:16px; font-weight:700;">${brl(sc.total)}</span>
+            <span class="text-muted tabular" style="font-size:12px;">(${sc.cards} cartas • escopo ${strict === 'estrito' ? 'Estrito / priority_sets' : 'Flexível'})</span>
+          </div>
+          ${budgetSummaryBadge}
+        </div>
+      `;
+
+      const storesList = Object.keys(state.storeDetails);
+      document.getElementById('opt-sub-detalhe').innerHTML = summaryBanner + (storesList.map(store => {
+        const items = state.storeDetails[store] || [];
+        const totalLoja = state.storeTotals[store] || items.reduce((a, it) => a + it.preco * it.qtd, 0);
+        return `
+          <div style="margin-bottom:14px;">
+            <div class="flex justify-between items-center" style="margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+              <strong>🏪 ${store}</strong>
+              <span class="badge badge-blue tabular">${items.length} cartas • Total loja: ${brl(totalLoja)}</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Carta</th><th>Edição</th><th>Acabamento</th><th>Qtd</th><th>Unitário</th><th>Subtotal</th></tr></thead>
+                <tbody>
+                  ${items.map(it => `
+                    <tr>
+                      <td>${it.carta}</td>
+                      <td class="mono">${it.edicao}</td>
+                      <td><span class="badge badge-neutral">${it.acabamento}</span></td>
+                      <td class="tabular">${it.qtd}</td>
+                      <td class="tabular">${brl(it.preco)}</td>
+                      <td class="tabular"><strong>${brl(it.preco * it.qtd)}</strong></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('') || '<div class="text-muted">Nenhum detalhamento disponível.</div>');
+
+      document.getElementById('count-acima').textContent = state.aboveCap.length;
+      document.getElementById('opt-sub-acima').innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Carta</th><th>Edição</th><th>Menor Preço</th><th>Loja</th><th>Motivo</th></tr></thead>
+            <tbody>
+              ${state.aboveCap.map(c => `
+                <tr>
+                  <td><strong>${c.carta}</strong></td>
+                  <td class="mono">${c.edicao}</td>
+                  <td class="tabular text-amber"><strong>${brl(c.menorPreco)}</strong></td>
+                  <td>${c.loja}</td>
+                  <td><span class="badge badge-amber">${c.motivo}</span></td>
+                </tr>
+              `).join('') || '<tr><td colspan="5" class="text-muted" style="text-align:center;">Nenhuma carta acima do teto.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      document.getElementById('count-semestoque').textContent = state.outOfStock.length;
+      document.getElementById('opt-sub-semestoque').innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Carta</th><th>Edição</th><th>Variante</th><th>USD (pkmn.gg)</th><th>Status</th></tr></thead>
+            <tbody>
+              ${state.outOfStock.map(c => `
+                <tr>
+                  <td><strong>${c.carta}</strong></td>
+                  <td class="mono">${c.edicao}</td>
+                  <td>${c.variante}</td>
+                  <td class="tabular">$${Number(c.usd || 0).toFixed(2)}</td>
+                  <td><span class="badge badge-red">Sem Estoque</span></td>
+                </tr>
+              `).join('') || '<tr><td colspan="5" class="text-muted" style="text-align:center;">Nenhuma carta sem estoque.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    async function runOtimizadorSim() {
+      const btn = document.getElementById('btn-run-otimizador');
+      const rawMaxCard = document.getElementById('opt-max-card').value.trim();
+      const rawBudget = document.getElementById('opt-budget').value.trim();
+      const maxCard = rawMaxCard === '' ? null : parseFloat(rawMaxCard);
+      const budget = rawBudget === '' ? null : parseFloat(rawBudget);
+      const maxStores = parseInt(document.getElementById('opt-max-stores').value, 10);
+      const strict = document.getElementById('opt-strict').value === 'estrito';
+      const rankingEdicoes = document.getElementById('opt-ranking-edicoes')?.checked || false;
+      const prioritySets = state.edicoes.filter(e => e.priority).map(e => e.sigla);
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Otimizando...';
+      try {
+        const job = await apiPost('/api/otimizador/run', {
+          max_card_price: maxCard,
+          budget_target: budget,
+          max_stores: maxStores,
+          priority_sets: prioritySets,
+          strict_sets: strict,
+          ranking_edicoes: rankingEdicoes,
+        });
+        subscribeToJob(job, {
+          onDone: async (p) => {
+            btn.disabled = false;
+            btn.innerHTML = '⚡ Recalcular Cenários';
+            await Promise.all([loadOtimizador(maxStores), loadCarrinhos()]);
+            showToast(p.status === 'completed' ? 'Cenários recalculados!' : `Otimizador: ${p.status}`, p.status === 'completed' ? 'ok' : 'warn');
+          }
+        });
+      } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = '⚡ Recalcular Cenários';
+        showToast(err.message, 'warn');
+      }
+    }
+
+    async function sendToCartQueue() {
+      await loadCarrinhos(String(state.selectedScenarioStores), false);
+      switchTab('carrinhos');
+    }
+
+    // --- TELA 4: CARRINHOS ---
+    function getSelectedCartScenario() {
+      const val = document.getElementById('cart-scenario-select')?.value || String(state.selectedScenarioStores);
+      const storesNum = val === 'melhor' ? state.selectedScenarioStores : parseInt(val, 10);
+      return state.scenarios.find(s => s.stores === storesNum) || state.scenarios[0] || { stores: 0, total: 0, storeNames: [] };
+    }
+
+    function buildCartCliCommand() {
+      const scenVal = document.getElementById('cart-scenario-select')?.value || '3';
+      const storeVal = document.getElementById('cart-store-select')?.value || 'all';
+      const setVal = document.getElementById('cart-set-select')?.value || 'all';
+      const abas = Math.min(6, Math.max(1, parseInt(document.getElementById('cart-tabs-input')?.value || '2', 10)));
+      const mode = document.getElementById('cart-exec-mode')?.value || 'sim';
+      const best = document.getElementById('cart-best-flag')?.checked || false;
+
+      const parts = ['python -m pokemon_tcg carrinho'];
+      parts.push(scenVal === 'melhor' ? '--arquivo melhor_carrinho_detalhado.csv' : `--cenario ${scenVal}`);
+      if (best) {
+        parts.push('--best');
+      } else {
+        if (storeVal !== 'all') parts.push(`--loja "${storeVal}"`);
+        if (setVal !== 'all') parts.push(`--edicao ${setVal}`);
+      }
+      parts.push(`--abas ${abas}`);
+      if (mode === 'live') parts.push('--executar');
+      return parts.join(' ');
+    }
+
+    function updateCartCliPreview(shouldLog = false) {
+      const abas = Math.min(6, Math.max(1, parseInt(document.getElementById('cart-tabs-input')?.value || '2', 10)));
+      const warnEl = document.getElementById('cart-tabs-warning');
+      if (warnEl) warnEl.style.display = abas > 3 ? 'inline-flex' : 'none';
+
+      const sc = getSelectedCartScenario();
+      const sumEl = document.getElementById('cart-scenario-summary');
+      if (sumEl) sumEl.textContent = `${sc.stores} loja${sc.stores > 1 ? 's' : ''} • ${brl(sc.total)} (sem frete)`;
+
+      const cmd = buildCartCliCommand();
+      const prevEl = document.getElementById('cart-cli-preview');
+      if (prevEl) prevEl.textContent = cmd;
+      if (shouldLog) logConsole(cmd, 'dim');
+    }
+
+    async function onCartScenarioChange(shouldLog = false) {
+      const scenVal = document.getElementById('cart-scenario-select')?.value || '';
+      if (scenVal) {
+        await loadCarrinhos(scenVal, shouldLog);
+      } else {
+        updateCartCliPreview(shouldLog);
+        renderCartQueue();
+      }
+    }
+
+    function onCartBestToggle() {
+      const best = document.getElementById('cart-best-flag')?.checked || false;
+      const storeSel = document.getElementById('cart-store-select');
+      const setSel = document.getElementById('cart-set-select');
+      if (storeSel) storeSel.disabled = best;
+      if (setSel) setSel.disabled = best;
+      updateCartCliPreview(true);
+      renderCartQueue();
+    }
+
+    function openAuditForStore(storeName) {
+      switchTab('auditoria');
+      const sel = document.getElementById('audit-store-select');
+      if (sel && storeName) sel.value = storeName;
+      loadAuditoria();
+    }
+
+    function renderCartQueue() {
+      const best = document.getElementById('cart-best-flag')?.checked || false;
+      const storeFilter = best ? 'all' : (document.getElementById('cart-store-select')?.value || 'all');
+      const tbody = document.getElementById('cart-queue-tbody');
+
+      const visibleRows = state.cartQueue.filter(q => storeFilter === 'all' || q.loja === storeFilter);
+      tbody.innerHTML = visibleRows.map(q => {
+        const badge = q.status === 'Adicionado'
+          ? '<span class="badge badge-green">Adicionado</span>'
+          : q.status === 'Pronto'
+            ? '<span class="badge badge-blue">Pronto</span>'
+            : '<span class="badge badge-amber">Ação Manual Necessária</span>';
+        const actionBtn = q.status === 'Adicionado'
+          ? `<button class="btn btn-sm btn-info" onclick="openAuditForStore('${q.loja}')">Auditar Pedido →</button>`
+          : `<button class="btn btn-sm" onclick="runCartQueueSim('${q.loja}')">Executar Loja</button>`;
+        return `
+          <tr>
+            <td><strong>${q.loja}</strong>${q.note ? `<div class="text-muted" style="font-size:11.5px;">${q.note}</div>` : ''}</td>
+            <td class="tabular">${q.cartas}</td>
+            <td class="tabular">${brl(q.subtotal)}</td>
+            <td>${badge}</td>
+            <td>${actionBtn}</td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="5" class="text-muted" style="text-align:center; padding:16px;">Nenhuma loja encontrada.</td></tr>';
+
+      const logTbody = document.getElementById('cart-log-tbody');
+      if (logTbody) {
+        logTbody.innerHTML = state.cartLogRows.slice(0, 30).map(r => `
+          <tr>
+            <td class="tabular text-secondary">${r.Edicao || '—'}</td>
+            <td><strong>${r.Loja || ''}</strong></td>
+            <td class="tabular">${r.Nome || ''}</td>
+            <td class="tabular">${brl(r.Preco_Esperado_BRL || 0)}</td>
+            <td><span class="badge ${(r.Status || '').toUpperCase() === 'ADICIONADO' ? 'badge-green' : 'badge-amber'}">${r.Status || ''}</span></td>
+            <td><button class="btn btn-sm" onclick="openAuditForStore('${r.Loja || ''}')">Auditar →</button></td>
+          </tr>
+        `).join('') || '<tr><td colspan="6" class="text-muted" style="text-align:center;">Sem registros em log_carrinhos_liga.csv.</td></tr>';
+      }
+    }
+
+    async function runCartQueueSim(overrideStore = null) {
+      const btn = document.getElementById('btn-run-queue');
+      const scenVal = document.getElementById('cart-scenario-select')?.value || '3';
+      const best = document.getElementById('cart-best-flag')?.checked || false;
+      const storeVal = overrideStore || (best ? null : document.getElementById('cart-store-select')?.value);
+      const setVal = best ? null : document.getElementById('cart-set-select')?.value;
+      const abas = Math.min(6, Math.max(1, parseInt(document.getElementById('cart-tabs-input')?.value || '2', 10)));
+      const executar = (document.getElementById('cart-exec-mode')?.value || 'sim') === 'live';
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Processando...';
+      try {
+        const job = await apiPost('/api/carrinhos/run', {
+          cenario: scenVal === 'melhor' ? null : parseInt(scenVal, 10),
+          arquivo: scenVal === 'melhor' ? 'melhor_carrinho_detalhado.csv' : null,
+          loja: storeVal,
+          edicao: setVal,
+          abas,
+          executar,
+          best,
+        });
+        subscribeToJob(job, {
+          onPause: (ctx) => {
+            document.getElementById('cart-pause-store-label').textContent = `${ctx.contexto_carta || 'LigaPokémon'} (${ctx.motivo || ''})`;
+            document.getElementById('cart-pause-banner').style.display = 'flex';
+            showToast('Intervenção manual necessária no carrinho', 'warn');
+          },
+          onResume: () => {
+            document.getElementById('cart-pause-banner').style.display = 'none';
+          },
+          onDone: async (p) => {
+            document.getElementById('cart-pause-banner').style.display = 'none';
+            btn.disabled = false;
+            btn.innerHTML = '▶ Executar Prontos';
+            await Promise.all([loadCarrinhos(), loadHome()]);
+            showToast(`Carrinho finalizado (${p.status})`, p.status === 'completed' ? 'ok' : 'warn');
+          }
+        });
+      } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = '▶ Executar Prontos';
+        showToast(err.message, 'warn');
+      }
+    }
+
+    // --- TELA 5: AUDITORIA ---
+    function populateAuditSelects(data) {
+      const snaps = data.snapshots || [];
+      const peds = data.pedidos || [];
+      const lojas = data.lojas || [];
+
+      const fill = (id, items, selVal) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = items.map(v => `<option value="${v}">${v}</option>`).join('') || '<option value="">Nenhum arquivo</option>';
+        if (selVal && items.includes(selVal)) el.value = selVal;
+      };
+
+      fill('audit-snapshot-select', snaps, data.selected?.pos);
+      fill('audit-pre-select', snaps, data.selected?.pre);
+      fill('audit-pos-select', snaps, data.selected?.pos);
+      fill('audit-pedido-select', peds, data.selected?.pedido);
+      fill('audit-store-select', lojas, data.selected?.loja);
+    }
+
+    function buildAuditCliCommand() {
+      const pre = document.getElementById('audit-pre-select')?.value || '';
+      const pos = document.getElementById('audit-pos-select')?.value || '';
+      const pedido = document.getElementById('audit-pedido-select')?.value || '';
+      const loja = document.getElementById('audit-store-select')?.value || '';
+      return `python -m pokemon_tcg comparar --pre data/auditoria/snapshots/${pre} --pos data/auditoria/snapshots/${pos} --pedido data/auditoria/pedidos/${pedido} --loja "${loja}"`;
+    }
+
+    function updateAuditCliPreview(shouldLog = false) {
+      const pre = document.getElementById('audit-pre-select')?.value;
+      const pos = document.getElementById('audit-pos-select')?.value;
+      const sameSnap = pre && pos && pre === pos;
+      document.getElementById('audit-same-snap-warn').style.display = sameSnap ? 'flex' : 'none';
+      document.getElementById('btn-run-comparar').disabled = sameSnap;
+      const cmd = buildAuditCliCommand();
+      document.getElementById('audit-cli-preview').textContent = cmd;
+      if (shouldLog) logConsole(cmd, sameSnap ? 'warn' : 'dim');
+    }
+
+    function renderAuditDivergences() {
+      const d = state.auditoria;
+      document.getElementById('audit-progress-badge').textContent = `${d.conferidos || 0}/${d.total_divergencias || 0} conferidos`;
+      const tbody = document.getElementById('audit-tbody');
+      const rows = d.divergencias || [];
+      tbody.innerHTML = rows.map(r => {
+        const badge = r.tipo === 'OK'
+          ? '<span class="badge badge-green">OK</span>'
+          : r.tipo === 'Faltando'
+            ? '<span class="badge badge-red">Faltando</span>'
+            : r.tipo === 'Extra'
+              ? '<span class="badge badge-blue">Extra</span>'
+              : '<span class="badge badge-amber">Variante Trocada</span>';
+        return `
+          <tr>
+            <td><strong>${r.carta}</strong></td>
+            <td class="tabular">${r.esperado}</td>
+            <td class="tabular">${r.recebido}</td>
+            <td>${badge}</td>
+            <td>${r.resolvido ? '<span class="text-green">✓ Conferido</span>' : '<span class="text-muted">Pendente</span>'}</td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="5" class="text-muted" style="text-align:center; padding:16px;">Nenhuma divergência neste filtro.</td></tr>';
+    }
+
+    function exportAuditCsvSim() {
+      const store = document.getElementById('audit-store-select').value;
+      const rows = state.auditoria.divergencias || [];
+      const header = 'loja,carta,esperado,recebido,divergencia,conferido\n';
+      const csv = header + rows.map(r => `"${store}","${r.carta}","${r.esperado}","${r.recebido}","${r.tipo}",${r.resolvido}`).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `auditoria_${store.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`CSV exportado (${rows.length} linhas)`);
+    }
+
+    function onSnapshotSelectChange() {
+      const snap = document.getElementById('audit-snapshot-select').value;
+      logConsole(`Snapshot selecionado: data/auditoria/snapshots/${snap}`, 'dim');
+    }
+
+    async function generateSnapshotSim() {
+      const btn = document.getElementById('btn-gen-snapshot');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Gerando...';
+      try {
+        const job = await apiPost('/api/auditoria/snapshot', {});
+        subscribeToJob(job, {
+          onDone: async (p) => {
+            btn.disabled = false;
+            btn.innerHTML = '+ Gerar Novo Snapshot';
+            await Promise.all([loadAuditoria(true), loadValuation()]);
+            showToast(`Snapshot: ${p.status}`, p.status === 'completed' ? 'ok' : 'warn');
+          }
+        });
+      } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = '+ Gerar Novo Snapshot';
+        showToast(err.message, 'warn');
+      }
+    }
+
+    async function scrapeOrderSim() {
+      const btn = document.getElementById('btn-scrape-order');
+      const code = (document.getElementById('audit-order-code').value || '').trim().toUpperCase();
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Raspando...';
+      try {
+        const job = await apiPost('/api/auditoria/raspar-pedido', { pedido: code });
+        subscribeToJob(job, {
+          onDone: async (p) => {
+            btn.disabled = false;
+            btn.innerHTML = '↻ Raspar Pedido';
+            await loadAuditoria();
+            showToast(`Pedido ${code}: ${p.status}`, p.status === 'completed' ? 'ok' : 'warn');
+          }
+        });
+      } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = '↻ Raspar Pedido';
+        showToast(err.message, 'warn');
+      }
+    }
+
+    async function simulateSnapshotUpload() {
+      const pre = document.getElementById('audit-pre-select').value;
+      const pos = document.getElementById('audit-pos-select').value;
+      const pedido = document.getElementById('audit-pedido-select').value;
+      const loja = document.getElementById('audit-store-select').value;
+      try {
+        const job = await apiPost('/api/auditoria/comparar', { pre, pos, pedido, loja });
+        subscribeToJob(job, {
+          onDone: async (p) => {
+            await Promise.all([loadAuditoria(), loadHome()]);
+            showToast(`Comparação: ${p.status}`, p.status === 'completed' ? 'ok' : 'warn');
+          }
+        });
+      } catch (err) {
+        showToast(err.message, 'warn');
+      }
+    }
+
+    // --- TELA 6: VALUATION ---
+    function populateValuationSelects(data) {
+      const snapSel = document.getElementById('val-snapshot-select');
+      if (snapSel && data.snapshots) {
+        const prev = snapSel.value;
+        snapSel.innerHTML = data.snapshots.map(s => `<option value="${s}">${s}</option>`).join('') +
+          '<option value="__custom__">Caminho customizado...</option>';
+        if (prev && [...snapSel.options].some(o => o.value === prev)) snapSel.value = prev;
+        else if (data.selected_snapshot) snapSel.value = data.selected_snapshot;
+        onValSnapshotChange(false);
+      }
+      const opts = data.filter_options || {};
+      const fillOpt = (id, arr, labelAll) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value || 'all';
+        el.innerHTML = `<option value="all">${labelAll}</option>` + (arr || []).map(v => `<option value="${v}">${v}</option>`).join('');
+        if ([...el.options].some(o => o.value === prev)) el.value = prev;
+      };
+      fillOpt('val-filter-set', opts.colecoes, 'Todas as coleções');
+      fillOpt('val-filter-rarity', opts.raridades, 'Todas as raridades');
+      fillOpt('val-filter-finish', opts.acabamentos, 'Todos os acabamentos');
+    }
+
+    function getValuationSnapshotPath() {
+      const selVal = document.getElementById('val-snapshot-select')?.value || '';
+      if (selVal === '__custom__') {
+        return (document.getElementById('val-snapshot-custom')?.value || '').trim();
+      }
+      return selVal ? `data/auditoria/snapshots/${selVal}` : '';
+    }
+
+    function onValSnapshotChange(shouldLog = false) {
+      const selVal = document.getElementById('val-snapshot-select')?.value || '';
+      const customInput = document.getElementById('val-snapshot-custom');
+      if (customInput) customInput.style.display = selVal === '__custom__' ? 'block' : 'none';
+      const snapPath = getValuationSnapshotPath();
+      const baseName = snapPath.split('/').pop() || '—';
+      const badge = document.getElementById('val-active-snapshot');
+      if (badge) badge.textContent = `Base: ${baseName}`;
+      if (shouldLog && snapPath) logConsole(`Valuation --snapshot selecionado: ${snapPath}`, 'dim');
+    }
+
+    function showChartTooltip(evt, idx) {
+      const tip = document.getElementById('val-chart-tooltip');
+      const wrap = tip.parentElement;
+      const d = state.valuation.history[idx];
+      if (!d) return;
+      const prev = idx > 0 ? state.valuation.history[idx - 1].valor : d.valor;
+      const diffPct = idx > 0 && prev > 0 ? (((d.valor - prev) / prev) * 100).toFixed(1) : '0.0';
+      tip.innerHTML = `<strong>${d.mes}</strong>: ${brl(d.valor)} <span class="text-green">(${idx > 0 ? '+' + diffPct + '%' : 'base'})</span>`;
+      document.getElementById('val-chart-hover').textContent = `${d.mes}: ${brl(d.valor)}`;
+      const rect = wrap.getBoundingClientRect();
+      tip.style.left = Math.min(rect.width - 170, Math.max(8, evt.clientX - rect.left + 12)) + 'px';
+      tip.style.top = Math.max(8, evt.clientY - rect.top - 38) + 'px';
+      tip.style.display = 'block';
+    }
+
+    function hideChartTooltip() {
+      document.getElementById('val-chart-tooltip').style.display = 'none';
+    }
+
+    function renderValuationChart() {
+      const svg = document.getElementById('val-chart');
+      const data = state.valuation.history || [];
+      if (!data.length) {
+        svg.innerHTML = '<text x="380" y="95" text-anchor="middle" fill="#64748b" font-size="13">Sem dados em historico_consolidado.csv</text>';
+        return;
+      }
+      const w = 760, h = 190, padL = 58, padR = 24, padT = 20, padB = 30;
+      const minV = Math.min(...data.map(d => d.valor)) * 0.96;
+      const maxV = Math.max(...data.map(d => d.valor)) * 1.03 || 100;
+
+      const x = (i) => data.length === 1 ? w / 2 : padL + (i / (data.length - 1)) * (w - padL - padR);
+      const y = (v) => h - padB - ((v - minV) / (maxV - minV || 1)) * (h - padT - padB);
+
+      const points = data.map((d, i) => `${x(i)},${y(d.valor)}`).join(' ');
+      const areaPoints = `${x(0)},${h - padB} ${points} ${x(data.length - 1)},${h - padB}`;
+
+      let gridLines = '';
+      for (let i = 0; i <= 3; i++) {
+        const val = minV + ((maxV - minV) * i) / 3;
+        const yy = y(val);
+        gridLines += `<line x1="${padL}" y1="${yy}" x2="${w - padR}" y2="${yy}" stroke="#e2e8f0" stroke-dasharray="3,3" />`;
+        gridLines += `<text x="${padL - 8}" y="${yy + 4}" text-anchor="end" fill="#64748b" font-size="11">${Math.round(val / 1000)}k</text>`;
+      }
+
+      const circles = data.map((d, i) => `
+        <g>
+          <text x="${x(i)}" y="${h - 8}" text-anchor="middle" fill="#475569" font-size="11">${d.mes.slice(5)}</text>
+          <circle cx="${x(i)}" cy="${y(d.valor)}" r="5" fill="#059669" stroke="#ffffff" stroke-width="2" />
+          <circle cx="${x(i)}" cy="${y(d.valor)}" r="14" fill="transparent" style="cursor:pointer"
+                  onmouseover="showChartTooltip(event, ${i})"
+                  onmousemove="showChartTooltip(event, ${i})"
+                  onclick="showChartTooltip(event, ${i})"
+                  onmouseout="hideChartTooltip()" />
+        </g>
+      `).join('');
+
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="valGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#059669" stop-opacity="0.24" />
+            <stop offset="100%" stop-color="#059669" stop-opacity="0.0" />
+          </linearGradient>
+        </defs>
+        ${gridLines}
+        <polygon points="${areaPoints}" fill="url(#valGrad)" />
+        <polyline fill="none" stroke="#059669" stroke-width="2.5" points="${points}" />
+        ${circles}
+      `;
+    }
+
+    function renderValuation() {
+      const v = state.valuation;
+      document.getElementById('val-kpi-total').textContent = brl(v.total_filtrado);
+      document.getElementById('val-kpi-cards').textContent = `${v.qtd_filtrada || 0} cartas • ${v.pct_patrimonio || 0}% do patrimônio`;
+      if (v.cache) {
+        document.getElementById('val-cache-hit').textContent = `${v.cache.hit_pct || 0}% Hit`;
+        document.getElementById('val-cache-ttl').textContent = `TTL ${v.cache.ttl_hours || 72}h • ${v.cache.valid || 0}/${v.cache.total || 0} válidas`;
+      }
+      const dashBtn = document.getElementById('btn-open-dashboard');
+      if (dashBtn) {
+        const exists = v.dashboard_exists !== false;
+        dashBtn.title = exists ? 'Abrir dashboard_colecao.html em nova aba' : 'Dashboard ainda não gerado (execute dashboard ou recalcule)';
+        dashBtn.style.opacity = exists ? '1' : '0.65';
+      }
+
+      const tbody = document.getElementById('val-tbody');
+      tbody.innerHTML = (v.items || []).map(it => `
+        <tr>
+          <td><strong>${it.carta}</strong></td>
+          <td class="mono">${it.set}</td>
+          <td><span class="badge badge-purple">${it.raridade}</span></td>
+          <td><span class="badge badge-neutral">${it.acabamento}</span></td>
+          <td class="tabular">${it.qtd}</td>
+          <td class="tabular">${brl(it.unit)}</td>
+          <td class="tabular text-green"><strong>${brl(it.total)}</strong></td>
+        </tr>
+      `).join('') || '<tr><td colspan="7" class="text-muted" style="text-align:center;">Nenhum item encontrado.</td></tr>';
+    }
+
+    function openValuationDashboard() {
+      if (state.valuation && state.valuation.dashboard_exists === false) {
+        showToast("Dashboard ainda não gerado. Execute 'dashboard' ou recalcule o valuation.", 'warn');
+        logConsole("Dashboard indisponível: data/valuation/dashboard_colecao.html não encontrado.", 'warn');
+        return;
+      }
+      window.open('/api/valuation/dashboard', '_blank', 'noopener');
+    }
+
+    async function recalcValuationSim() {
+      const btn = document.getElementById('btn-recalc-val');
+      const snapPath = getValuationSnapshotPath();
+      if (!snapPath) {
+        showToast('Selecione um snapshot válido', 'warn');
+        return;
+      }
+      const baseName = snapPath.split('/').pop();
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Recalculando...';
+      try {
+        const job = await apiPost('/api/valuation/run', { snapshot: snapPath, ttl_hours: 72 });
+        subscribeToJob(job, {
+          onDone: async (p) => {
+            btn.disabled = false;
+            btn.innerHTML = '↻ Recalcular Valuation';
+            const hm = new Date().toTimeString().slice(0, 5);
+            document.getElementById('val-last-calc').textContent = `Último cálculo: Hoje, ${hm} (${baseName})`;
+            await Promise.all([loadValuation(), loadHome()]);
+            showToast(`Valuation: ${p.status}`, p.status === 'completed' ? 'ok' : 'warn');
+          }
+        });
+      } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = '↻ Recalcular Valuation';
+        showToast(err.message, 'warn');
+      }
+    }
+
+    // Override onchange handlers for valuation filters to fetch from backend
+    document.getElementById('val-filter-set')?.setAttribute('onchange', 'loadValuation()');
+    document.getElementById('val-filter-rarity')?.setAttribute('onchange', 'loadValuation()');
+    document.getElementById('val-filter-finish')?.setAttribute('onchange', 'loadValuation()');
+    document.getElementById('audit-type-filter')?.setAttribute('onchange', 'loadAuditoria()');
+    document.getElementById('audit-store-select')?.setAttribute('onchange', 'updateAuditCliPreview(true); loadAuditoria();');
+
+    // --- HEALTH, CHROME CDP & SHUTDOWN ---
+    async function pollHealth() {
+      try {
+        const h = await apiGet('/api/health');
+        const cdpEl = document.getElementById('side-cdp-status');
+        const btnCdp = document.getElementById('btn-start-cdp');
+        if (cdpEl) {
+          cdpEl.textContent = h.cdp_ok ? 'Online' : 'Offline';
+          cdpEl.className = h.cdp_ok ? 'text-green' : 'text-amber';
+        }
+        if (btnCdp) {
+          btnCdp.style.display = h.cdp_ok ? 'none' : 'inline-flex';
+        }
+        updateAbortButton(h.active_job || null);
+      } catch (_err) {
+        // Servidor pode ter sido encerrado
+      }
+    }
+
+    async function startChromeCdp() {
+      const btn = document.getElementById('btn-start-cdp');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Iniciando...';
+      try {
+        const res = await apiPost('/api/chrome/start', {});
+        showToast(res.already_running ? 'Chrome CDP já estava ativo!' : 'Chrome CDP iniciado!');
+        logConsole(`Chrome CDP ativo em ${res.cdp_endpoint}`, 'ok');
+        await pollHealth();
+      } catch (err) {
+        showToast(err.message, 'warn');
+        logConsole(`Erro ao iniciar Chrome CDP: ${err.message}`, 'err');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '🌐 Iniciar Chrome CDP';
+      }
+    }
+
+    async function restartServer() {
+      const btnRestart = document.getElementById('btn-restart-server');
+      const btnShutdown = document.getElementById('btn-shutdown-server');
+
+      const triggerRestart = async (force) => {
+        await apiPost('/api/restart', { force });
+        if (btnRestart) {
+          btnRestart.disabled = true;
+          btnRestart.innerHTML = '<span class="spinner"></span> Reiniciando...';
+        }
+        if (btnShutdown) btnShutdown.disabled = true;
+        showToast('Reiniciando servidor...', 'info');
+        logConsole('Reiniciando servidor local...', 'warn');
+
+        const deadline = Date.now() + 15000;
+        const waitLoop = async () => {
+          await new Promise(r => setTimeout(r, 500));
+          while (Date.now() < deadline) {
+            try {
+              const res = await fetch('/api/health');
+              if (res.ok) {
+                window.location.reload();
+                return;
+              }
+            } catch (_e) {}
+            await new Promise(r => setTimeout(r, 500));
+          }
+          if (btnRestart) {
+            btnRestart.disabled = false;
+            btnRestart.innerHTML = '↻ Reiniciar';
+          }
+          if (btnShutdown) btnShutdown.disabled = false;
+          showToast('Servidor demorou para responder após reinício.', 'warn');
+        };
+        waitLoop();
+      };
+
+      try {
+        await triggerRestart(false);
+      } catch (err) {
+        if (confirm(`${err.message}\n\nDeseja forçar o reinício mesmo assim?`)) {
+          try {
+            await triggerRestart(true);
+          } catch (e2) {
+            showToast(e2.message, 'warn');
+          }
+        }
+      }
+    }
+
+    async function shutdownServer() {
+      try {
+        await apiPost('/api/shutdown', { force: false });
+        showToast('Servidor local encerrado. Pode fechar esta janela.', 'info');
+        logConsole('Servidor encerrado graciosamente.', 'warn');
+      } catch (err) {
+        if (confirm(`${err.message}\n\nDeseja forçar o encerramento mesmo assim?`)) {
+          try {
+            await apiPost('/api/shutdown', { force: true });
+            showToast('Servidor local encerrado.', 'info');
+          } catch (e2) {
+            showToast(e2.message, 'warn');
+          }
+        }
+      }
+    }
+
+    // --- INIT ---
+    (async function init() {
+      try {
+        await Promise.all([
+          pollHealth(),
+          loadHome(),
+          loadRastreamento(),
+          loadOtimizador(),
+          loadCarrinhos(),
+          loadAuditoria(),
+          loadValuation(),
+        ]);
+        setInterval(pollHealth, 10000);
+        logConsole('Interface conectada aos dados reais em config/ e data/.', 'ok');
+      } catch (err) {
+        logConsole(`Erro ao carregar dados iniciais: ${err.message}`, 'err');
+        showToast(`Erro de API: ${err.message}`, 'warn');
+      }
+    })();
+  </script>
+</body>
+</html>

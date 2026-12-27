@@ -41,14 +41,18 @@ class RankingEdicao:
     snapshot_data: str | None
 
 
+def _norm_nome(nome: str) -> str:
+    return " ".join((nome or "").strip().lower().split())
+
+
 def carregar_ultimo_snapshot(
     analytics_dir: Path = VALUATION_ANALYTICS_DIR,
-) -> tuple[str | None, set[tuple[str, str, str]], dict[str, tuple[int, float]]]:
+) -> tuple[str | None, set[tuple[str, str, str, str]], dict[str, tuple[int, float]]]:
     """Lê o último snapshot em `historico_granular.parquet` (se existir).
 
     Retorna:
         (data_snapshot, chaves_possuidas, resumo_por_set)
-        onde chaves_possuidas = {(set_code, numero_norm, variante_norm)}
+        onde chaves_possuidas = {(set_code, numero_norm, nome_norm, variante_norm)}
         e resumo_por_set = {set_code: (qtd_possuidas, valor_total_medio)}.
     """
     parquet_path = analytics_dir / "historico_granular.parquet"
@@ -67,17 +71,18 @@ def carregar_ultimo_snapshot(
     latest_date = str(df["data_coleta"].max())
     df_latest = df[df["data_coleta"] == latest_date]
 
-    chaves_possuidas: set[tuple[str, str, str]] = set()
+    chaves_possuidas: set[tuple[str, str, str, str]] = set()
     resumo_qtd: dict[str, int] = defaultdict(int)
     resumo_valor: dict[str, float] = defaultdict(float)
 
     for row in df_latest.itertuples(index=False):
         set_code = canonical_set_code(str(getattr(row, "set_code", "")))
         numero = _normalizar_numero(str(getattr(row, "numero", "")))
+        nome_norm = _norm_nome(str(getattr(row, "nome", "")))
         variante = _normalizar_variante(str(getattr(row, "variante_liga", "")))
         valor = float(getattr(row, "valor_total_medio", 0.0) or 0.0)
         if set_code:
-            chaves_possuidas.add((set_code, numero, variante))
+            chaves_possuidas.add((set_code, numero, nome_norm, variante))
             resumo_qtd[set_code] += 1
             resumo_valor[set_code] += valor
 
@@ -96,8 +101,8 @@ def calcular_ranking_edicoes(
     """Calcula o ranking das edições ordenadas pelo menor custo médio para completar."""
     snapshot_data, possuidas_keys, resumo_snapshot = carregar_ultimo_snapshot(analytics_dir)
 
-    # Mapeia (edicao, num_norm, var_norm) -> lista de preços válidos em BRL
-    precos_por_carta: dict[tuple[str, str, str], list[float]] = {}
+    # Mapeia (edicao, num_norm, nome_norm, var_norm) -> lista de preços válidos em BRL
+    precos_por_carta: dict[tuple[str, str, str, str], list[float]] = {}
     edicao_por_set_code: dict[str, str] = {}
 
     if dados_precarregados is not None:
@@ -105,6 +110,7 @@ def calcular_ranking_edicoes(
         for carta in metadados_cartas:
             edicao = str(getattr(carta, "edicao", "")).strip()
             numero = str(getattr(carta, "numero", "")).strip()
+            nome_norm = _norm_nome(str(getattr(carta, "nome", "")))
             variante = str(getattr(carta, "variante", "")).strip() or "Normal"
             if not edicao and not numero:
                 continue
@@ -114,10 +120,10 @@ def calcular_ranking_edicoes(
             num_norm = _normalizar_numero(numero)
             var_norm = _normalizar_variante(variante)
 
-            if (set_code, num_norm, var_norm) in possuidas_keys:
+            if (set_code, num_norm, nome_norm, var_norm) in possuidas_keys:
                 continue
 
-            chave = (edicao, num_norm, var_norm)
+            chave = (edicao, num_norm, nome_norm, var_norm)
             precos = [float(o.preco_brl) for o in ofertas_por_carta.get(carta, ())]
             precos_por_carta[chave] = precos
     else:
@@ -144,6 +150,7 @@ def calcular_ranking_edicoes(
                 for row in leitor:
                     edicao = (row.get(col.get("edicao", ""), "") or "").strip()
                     numero = (row.get(col.get("numero", ""), "") or "").strip()
+                    nome_norm = _norm_nome(row.get(col.get("nome", ""), "") or "")
                     variante = (row.get(col.get("variante", ""), "") or "").strip() or "Normal"
                     if not edicao and not numero:
                         continue
@@ -154,10 +161,10 @@ def calcular_ranking_edicoes(
                     var_norm = _normalizar_variante(variante)
 
                     # Se a carta já consta no último snapshot como possuída, não conta como faltante
-                    if (set_code, num_norm, var_norm) in possuidas_keys:
+                    if (set_code, num_norm, nome_norm, var_norm) in possuidas_keys:
                         continue
 
-                    chave = (edicao, num_norm, var_norm)
+                    chave = (edicao, num_norm, nome_norm, var_norm)
                     precos_por_carta.setdefault(chave, [])
 
                     loja = (row.get(col.get("loja", ""), "") or "").strip()
@@ -180,7 +187,7 @@ def calcular_ranking_edicoes(
 
     # Agrega por edição
     stats: dict[str, dict[str, float | int]] = {}
-    for (edicao, _num, _var), precos in precos_por_carta.items():
+    for (edicao, _num, _nome, _var), precos in precos_por_carta.items():
         st = stats.setdefault(
             edicao,
             {

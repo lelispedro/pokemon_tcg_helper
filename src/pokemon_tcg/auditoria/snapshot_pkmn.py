@@ -45,6 +45,7 @@ CSV_HEADER = [
     "Nome_Carta",
     "Variante",
     "Status_pkmn",
+    "Raridade",
 ]
 
 # ==============================================================================
@@ -255,8 +256,9 @@ def extrair_snapshot_colecao(page: Page, timestamp_coleta: str) -> tuple[str, li
                 const name = cardProp?.name || link.textContent.trim();
                 const numberDisplay = cardProp?.numberDisplay
                     || (link.getAttribute('href').split('/').pop() || '').padStart(3, '0');
+                const rarity = String(cardProp?.rarity || cardProp?.rarityName || cardProp?.rarityDisplay || '').trim();
 
-                itens.push({ name, numberDisplay, checks });
+                itens.push({ name, numberDisplay, rarity, checks });
             }
 
             return { setName, setSlug, setCode, itens };
@@ -287,6 +289,7 @@ def extrair_snapshot_colecao(page: Page, timestamp_coleta: str) -> tuple[str, li
                 str(item["name"]),
                 var,
                 status,
+                str(item.get("rarity", "")),
             ])
 
     return edicao_label, linhas
